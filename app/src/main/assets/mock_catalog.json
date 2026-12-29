@@ -1,0 +1,594 @@
+{
+  "version": 1,
+  "title": "Atlas",
+  "serverBaseUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/",
+  "items": [
+    {
+      "id": "neon-ronin",
+      "title": "Neon Ronin",
+      "category": "ANIME",
+      "genres": ["Action", "Sci-Fi", "Animation"],
+      "tagline": "A wandering blade in a city that never sleeps.",
+      "synopsis": "In a rain-soaked megacity, a nameless swordsman with an erased past takes work as a courier for the people the system forgot. Each delivery pulls him closer to the memory the city paid to bury.",
+      "year": 2025,
+      "rating": 8.7,
+      "posterUrl": "https://picsum.photos/seed/atlas-neon-ronin-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-neon-ronin-wide/1280/720",
+      "featured": true,
+      "episodes": [
+        {
+          "id": "neon-ronin-e1",
+          "title": "Ghost in the Rain",
+          "season": 1,
+          "number": 1,
+          "synopsis": "A courier with no past takes a job that should have been simple.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-neon-ronin-e1/640/360",
+          "durationMinutes": 12,
+          "sources": [
+            { "url": "Sintel.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        },
+        {
+          "id": "neon-ronin-e2",
+          "title": "The Glass District",
+          "season": 1,
+          "number": 2,
+          "synopsis": "The trail leads into the towers, where every window watches back.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-neon-ronin-e2/640/360",
+          "durationMinutes": 11,
+          "sources": [
+            { "url": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8", "format": "HLS", "label": "Adaptive" }
+          ]
+        },
+        {
+          "id": "neon-ronin-e3",
+          "title": "Static Bloom",
+          "season": 1,
+          "number": 3,
+          "synopsis": "An old signal surfaces on a dead frequency. It knows his name.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-neon-ronin-e3/640/360",
+          "durationMinutes": 13,
+          "sources": [
+            { "url": "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8", "format": "HLS", "label": "Adaptive" }
+          ]
+        },
+        {
+          "id": "neon-ronin-e4",
+          "title": "Last Light",
+          "season": 1,
+          "number": 4,
+          "synopsis": "Before dawn, the ronin must choose which memory to keep.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-neon-ronin-e4/640/360",
+          "durationMinutes": 13,
+          "sources": [
+            { "url": "https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd", "format": "DASH", "label": "Adaptive" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "paper-cranes",
+      "title": "Paper Cranes at Dawn",
+      "category": "ANIME",
+      "genres": ["Drama", "Romance", "Animation"],
+      "synopsis": "Two night-shift workers keep meeting at the same train station. Every morning they fold one crane before they say goodbye, and neither of them knows why they stopped counting.",
+      "year": 2024,
+      "rating": 8.3,
+      "posterUrl": "https://picsum.photos/seed/atlas-paper-cranes-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-paper-cranes-wide/1280/720",
+      "episodes": [
+        {
+          "id": "paper-cranes-e1",
+          "title": "Platform Nine",
+          "season": 1,
+          "number": 1,
+          "synopsis": "A missed last train starts a quiet routine.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-paper-cranes-e1/640/360",
+          "durationMinutes": 9,
+          "sources": [
+            { "url": "ForBiggerEscapes.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        },
+        {
+          "id": "paper-cranes-e2",
+          "title": "One Thousand",
+          "season": 1,
+          "number": 2,
+          "synopsis": "A box of old wishes arrives at the wrong address.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-paper-cranes-e2/640/360",
+          "durationMinutes": 10,
+          "sources": [
+            { "url": "ForBiggerFun.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        },
+        {
+          "id": "paper-cranes-e3",
+          "title": "First Train",
+          "season": 1,
+          "number": 3,
+          "synopsis": "Dawn comes earlier than either of them planned.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-paper-cranes-e3/640/360",
+          "durationMinutes": 11,
+          "sources": [
+            { "url": "ForBiggerMeltdowns.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "iron-sakura",
+      "title": "Iron Sakura",
+      "category": "ANIME",
+      "genres": ["Action", "Fantasy", "Animation"],
+      "synopsis": "A disgraced guardian spirits a metal tree that blooms once a century. When the blossoms are stolen, she follows the thief across the floating provinces.",
+      "year": 2023,
+      "rating": 8.1,
+      "posterUrl": "https://picsum.photos/seed/atlas-iron-sakura-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-iron-sakura-wide/1280/720",
+      "episodes": [
+        {
+          "id": "iron-sakura-e1",
+          "title": "The Metal Tree",
+          "season": 1,
+          "number": 1,
+          "synopsis": "A guardian wakes to find the blossoms gone.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-iron-sakura-e1/640/360",
+          "durationMinutes": 11,
+          "sources": [
+            { "url": "ElephantsDream.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        },
+        {
+          "id": "iron-sakura-e2",
+          "title": "Across the Floating Provinces",
+          "season": 1,
+          "number": 2,
+          "synopsis": "The chase climbs above the clouds.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-iron-sakura-e2/640/360",
+          "durationMinutes": 12,
+          "sources": [
+            { "url": "https://test-streams.mux.dev/tos_ismc/main.m3u8", "format": "HLS", "label": "Adaptive" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "skyline-drifter",
+      "title": "Skyline Drifter",
+      "category": "ANIME",
+      "genres": ["Adventure", "Sci-Fi", "Animation"],
+      "synopsis": "A teenage pilot races cargo gliders between the last cities above the clouds. One delivery turns out to be a passenger, and she is not on any manifest.",
+      "year": 2026,
+      "rating": 8.5,
+      "posterUrl": "https://picsum.photos/seed/atlas-skyline-drifter-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-skyline-drifter-wide/1280/720",
+      "episodes": [
+        {
+          "id": "skyline-drifter-e1",
+          "title": "Cargo",
+          "season": 1,
+          "number": 1,
+          "synopsis": "A routine run gets a very unusual crate.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-skyline-drifter-e1/640/360",
+          "durationMinutes": 9,
+          "sources": [
+            { "url": "SubaruOutbackOnStreetAndDirt.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        },
+        {
+          "id": "skyline-drifter-e2",
+          "title": "Headwind",
+          "season": 1,
+          "number": 2,
+          "synopsis": "The weather turns and the glider loses altitude.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-skyline-drifter-e2/640/360",
+          "durationMinutes": 8,
+          "sources": [
+            { "url": "VolkswagenGTIReview.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        },
+        {
+          "id": "skyline-drifter-e3",
+          "title": "The Long Run",
+          "season": 1,
+          "number": 3,
+          "synopsis": "One last crossing before the storm wall closes.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-skyline-drifter-e3/640/360",
+          "durationMinutes": 9,
+          "sources": [
+            { "url": "WeAreGoingOnBullrun.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "glass-horizon",
+      "title": "The Glass Horizon",
+      "category": "MOVIE",
+      "genres": ["Sci-Fi", "Thriller"],
+      "tagline": "The edge of the map is only the beginning.",
+      "synopsis": "A survey pilot charts a coastline that should not exist. As her instruments fail one by one, she must decide whether the horizon is an error in the map or an error in herself.",
+      "year": 2025,
+      "rating": 8.9,
+      "durationMinutes": 10,
+      "posterUrl": "https://picsum.photos/seed/atlas-glass-horizon-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-glass-horizon-wide/1280/720",
+      "featured": true,
+      "sources": [
+        { "url": "https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd", "format": "DASH", "label": "Adaptive" }
+      ]
+    },
+    {
+      "id": "midnight-archivist",
+      "title": "The Midnight Archivist",
+      "category": "MOVIE",
+      "genres": ["Mystery", "Drama"],
+      "synopsis": "A night librarian finds a file that records events one day before they happen. She has twenty-four hours to decide if she is allowed to change what it says.",
+      "year": 2024,
+      "rating": 8.2,
+      "durationMinutes": 15,
+      "posterUrl": "https://picsum.photos/seed/atlas-midnight-archivist-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-midnight-archivist-wide/1280/720",
+      "sources": [
+        { "url": "Sintel.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+      ]
+    },
+    {
+      "id": "velvet-static",
+      "title": "Velvet Static",
+      "category": "MOVIE",
+      "genres": ["Thriller", "Crime"],
+      "synopsis": "A late-night radio host receives a call from a listener who describes the room she is sitting in. The line goes dead at midnight, and the calls keep coming.",
+      "year": 2023,
+      "rating": 7.9,
+      "durationMinutes": 12,
+      "posterUrl": "https://picsum.photos/seed/atlas-velvet-static-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-velvet-static-wide/1280/720",
+      "sources": [
+        { "url": "TearsOfSteel.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+      ]
+    },
+    {
+      "id": "salt-and-signal",
+      "title": "Salt & Signal",
+      "category": "MOVIE",
+      "genres": ["Drama", "Adventure"],
+      "tagline": "Some messages take the long way home.",
+      "synopsis": "A lighthouse keeper and a young radio operator restore a forgotten transmitter on a remote coast. The first message they send is answered by someone who should not be listening.",
+      "year": 2026,
+      "rating": 8.0,
+      "durationMinutes": 1,
+      "posterUrl": "https://picsum.photos/seed/atlas-salt-and-signal-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-salt-and-signal-wide/1280/720",
+      "featured": true,
+      "sources": [
+        { "url": "ForBiggerJoyrides.mp4", "hostedOnServer": true, "format": "MP4", "label": "Server · 1080p" }
+      ]
+    },
+    {
+      "id": "ember-season",
+      "title": "Ember Season",
+      "category": "MOVIE",
+      "genres": ["Romance", "Drama"],
+      "synopsis": "Every autumn, a small mountain town burns the letters its residents never sent. This year, one letter has no name on it, and half the town wants to know who wrote it.",
+      "year": 2022,
+      "rating": 7.6,
+      "durationMinutes": 11,
+      "posterUrl": "https://picsum.photos/seed/atlas-ember-season-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-ember-season-wide/1280/720",
+      "sources": [
+        { "url": "ElephantsDream.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+      ]
+    },
+    {
+      "id": "obsidian-bureau",
+      "title": "The Obsidian Bureau",
+      "category": "SERIES",
+      "genres": ["Crime", "Mystery", "Thriller"],
+      "tagline": "Every closed case leaves a file behind.",
+      "synopsis": "A unit of archivists reopens the cases nobody wants solved. Their newest file is stamped with tomorrow's date, and the victim is still alive.",
+      "year": 2025,
+      "rating": 9.0,
+      "posterUrl": "https://picsum.photos/seed/atlas-obsidian-bureau-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-obsidian-bureau-wide/1280/720",
+      "featured": true,
+      "episodes": [
+        {
+          "id": "obsidian-bureau-e1",
+          "title": "Paper Trail",
+          "season": 1,
+          "number": 1,
+          "synopsis": "A routine audit uncovers a file that should not exist.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-obsidian-bureau-e1/640/360",
+          "durationMinutes": 10,
+          "sources": [
+            { "url": "BigBuckBunny.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        },
+        {
+          "id": "obsidian-bureau-e2",
+          "title": "The Quiet Floor",
+          "season": 1,
+          "number": 2,
+          "synopsis": "The archive has a level that is not on the plans.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-obsidian-bureau-e2/640/360",
+          "durationMinutes": 12,
+          "sources": [
+            { "url": "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8", "format": "HLS", "label": "Adaptive" }
+          ]
+        },
+        {
+          "id": "obsidian-bureau-e3",
+          "title": "Black Glass",
+          "season": 1,
+          "number": 3,
+          "synopsis": "A witness remembers a night that has not happened yet.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-obsidian-bureau-e3/640/360",
+          "durationMinutes": 13,
+          "sources": [
+            { "url": "https://test-streams.mux.dev/tos_ismc/main.m3u8", "format": "HLS", "label": "Adaptive" }
+          ]
+        },
+        {
+          "id": "obsidian-bureau-e4",
+          "title": "Exit Interview",
+          "season": 1,
+          "number": 4,
+          "synopsis": "The bureau closes its oldest case, and opens its own.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-obsidian-bureau-e4/640/360",
+          "durationMinutes": 10,
+          "sources": [
+            { "url": "ForBiggerBlazes.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "north-of-silence",
+      "title": "North of Silence",
+      "category": "SERIES",
+      "genres": ["Drama", "Mystery"],
+      "synopsis": "A search-and-rescue volunteer returns to the village she left at seventeen. The people who stayed remember a different version of the night that made her leave.",
+      "year": 2024,
+      "rating": 8.4,
+      "posterUrl": "https://picsum.photos/seed/atlas-north-of-silence-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-north-of-silence-wide/1280/720",
+      "episodes": [
+        {
+          "id": "north-of-silence-e1",
+          "title": "Homecoming",
+          "season": 1,
+          "number": 1,
+          "synopsis": "The first snow brings a call she cannot ignore.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-north-of-silence-e1/640/360",
+          "durationMinutes": 9,
+          "sources": [
+            { "url": "ForBiggerEscapes.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        },
+        {
+          "id": "north-of-silence-e2",
+          "title": "Whiteout",
+          "season": 1,
+          "number": 2,
+          "synopsis": "A rescue becomes a search for answers.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-north-of-silence-e2/640/360",
+          "durationMinutes": 10,
+          "sources": [
+            { "url": "ForBiggerFun.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        },
+        {
+          "id": "north-of-silence-e3",
+          "title": "The Bell",
+          "season": 1,
+          "number": 3,
+          "synopsis": "The old bell rings from a tower with no bell.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-north-of-silence-e3/640/360",
+          "durationMinutes": 11,
+          "sources": [
+            { "url": "ForBiggerMeltdowns.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "half-life-of-stars",
+      "title": "Half-Life of Stars",
+      "category": "SERIES",
+      "genres": ["Sci-Fi", "Drama"],
+      "synopsis": "A deep-space relay crew wakes from cryosleep to find their mission has been cancelled for forty years. Their ship still has one signal to deliver, and no one has told them what is inside it.",
+      "year": 2026,
+      "rating": 8.6,
+      "posterUrl": "https://picsum.photos/seed/atlas-half-life-of-stars-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-half-life-of-stars-wide/1280/720",
+      "episodes": [
+        {
+          "id": "half-life-of-stars-e1",
+          "title": "Wake",
+          "season": 1,
+          "number": 1,
+          "synopsis": "The crew wakes to an empty command channel.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-half-life-of-stars-e1/640/360",
+          "durationMinutes": 13,
+          "sources": [
+            { "url": "https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd", "format": "DASH", "label": "Adaptive" }
+          ]
+        },
+        {
+          "id": "half-life-of-stars-e2",
+          "title": "Relay",
+          "season": 1,
+          "number": 2,
+          "synopsis": "A signal arrives from a version of home that no longer exists.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-half-life-of-stars-e2/640/360",
+          "durationMinutes": 11,
+          "sources": [
+            { "url": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8", "format": "HLS", "label": "Adaptive" }
+          ]
+        },
+        {
+          "id": "half-life-of-stars-e3",
+          "title": "Old Light",
+          "season": 1,
+          "number": 3,
+          "synopsis": "The message is finally opened.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-half-life-of-stars-e3/640/360",
+          "durationMinutes": 15,
+          "sources": [
+            { "url": "Sintel.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "the-last-cartographer",
+      "title": "The Last Cartographer",
+      "category": "SERIES",
+      "genres": ["Adventure", "Fantasy"],
+      "synopsis": "The last mapmaker of a shrinking kingdom is sent to draw the border of a forest that moves at night. Every map he makes is already wrong by morning.",
+      "year": 2023,
+      "rating": 8.0,
+      "posterUrl": "https://picsum.photos/seed/atlas-last-cartographer-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-last-cartographer-wide/1280/720",
+      "episodes": [
+        {
+          "id": "last-cartographer-e1",
+          "title": "Ink and Timber",
+          "season": 1,
+          "number": 1,
+          "synopsis": "A commission arrives with an impossible border.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-last-cartographer-e1/640/360",
+          "durationMinutes": 12,
+          "sources": [
+            { "url": "TearsOfSteel.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        },
+        {
+          "id": "last-cartographer-e2",
+          "title": "The Moving Line",
+          "season": 1,
+          "number": 2,
+          "synopsis": "The forest redraws itself before dawn.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-last-cartographer-e2/640/360",
+          "durationMinutes": 11,
+          "sources": [
+            { "url": "ElephantsDream.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "borrowed-time",
+      "title": "Borrowed Time",
+      "category": "SERIES",
+      "genres": ["Comedy", "Drama"],
+      "synopsis": "A repair shop that fixes clocks also fixes favours. The new apprentice soon learns that every favour has a deadline, and the owner keeps a ledger of them all.",
+      "year": 2022,
+      "rating": 7.8,
+      "posterUrl": "https://picsum.photos/seed/atlas-borrowed-time-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-borrowed-time-wide/1280/720",
+      "episodes": [
+        {
+          "id": "borrowed-time-e1",
+          "title": "Second Hand",
+          "season": 1,
+          "number": 1,
+          "synopsis": "A broken watch comes with an unusual request.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-borrowed-time-e1/640/360",
+          "durationMinutes": 8,
+          "sources": [
+            { "url": "ForBiggerJoyrides.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        },
+        {
+          "id": "borrowed-time-e2",
+          "title": "Due Date",
+          "season": 1,
+          "number": 2,
+          "synopsis": "The ledger runs out of pages for one name.",
+          "thumbnailUrl": "https://picsum.photos/seed/atlas-borrowed-time-e2/640/360",
+          "durationMinutes": 8,
+          "sources": [
+            { "url": "ForBiggerMeltdowns.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "city-in-four-beats",
+      "title": "City in Four Beats",
+      "category": "VIDEO",
+      "genres": ["Documentary", "Music"],
+      "synopsis": "A short film that follows four street musicians through one night in the city, and the strangers who stop to listen.",
+      "year": 2025,
+      "rating": 8.1,
+      "durationMinutes": 1,
+      "posterUrl": "https://picsum.photos/seed/atlas-city-in-four-beats-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-city-in-four-beats-wide/1280/720",
+      "sources": [
+        { "url": "ForBiggerFun.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+      ]
+    },
+    {
+      "id": "glassworks",
+      "title": "Glassworks",
+      "category": "VIDEO",
+      "genres": ["Documentary"],
+      "synopsis": "Inside a family glass studio, a furnace that has burned for sixty years is about to be switched off for the last time.",
+      "year": 2024,
+      "rating": 7.9,
+      "durationMinutes": 1,
+      "posterUrl": "https://picsum.photos/seed/atlas-glassworks-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-glassworks-wide/1280/720",
+      "sources": [
+        { "url": "ForBiggerBlazes.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+      ]
+    },
+    {
+      "id": "the-drive-home",
+      "title": "The Drive Home",
+      "category": "VIDEO",
+      "genres": ["Documentary", "Adventure"],
+      "synopsis": "One road, one camera, and a long way back to a town that has changed since the driver left it.",
+      "year": 2025,
+      "rating": 7.7,
+      "durationMinutes": 1,
+      "posterUrl": "https://picsum.photos/seed/atlas-the-drive-home-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-the-drive-home-wide/1280/720",
+      "sources": [
+        { "url": "SubaruOutbackOnStreetAndDirt.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+      ]
+    },
+    {
+      "id": "redline-notes",
+      "title": "Redline Notes",
+      "category": "VIDEO",
+      "genres": ["Documentary"],
+      "synopsis": "A test driver explains what a machine sounds like when it is working exactly as it should.",
+      "year": 2023,
+      "rating": 7.5,
+      "durationMinutes": 1,
+      "posterUrl": "https://picsum.photos/seed/atlas-redline-notes-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-redline-notes-wide/1280/720",
+      "sources": [
+        { "url": "VolkswagenGTIReview.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+      ]
+    },
+    {
+      "id": "bullrun-diaries",
+      "title": "Bullrun Diaries",
+      "category": "VIDEO",
+      "genres": ["Adventure", "Documentary"],
+      "synopsis": "A road-trip crew films the long stretches between cities, and the small stops that hold the trip together.",
+      "year": 2024,
+      "rating": 7.8,
+      "durationMinutes": 1,
+      "posterUrl": "https://picsum.photos/seed/atlas-bullrun-diaries-poster/600/900",
+      "backdropUrl": "https://picsum.photos/seed/atlas-bullrun-diaries-wide/1280/720",
+      "sources": [
+        { "url": "WeAreGoingOnBullrun.mp4", "hostedOnServer": true, "format": "MP4", "label": "1080p" }
+      ]
+    }
+  ]
+}
