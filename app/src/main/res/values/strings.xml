@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Atlas</string>
+    <string name="about_developer">Atlas</string>
+    <string name="about_description">Atlas is a streaming app for movies, series, anime and videos.</string>
 </resources>

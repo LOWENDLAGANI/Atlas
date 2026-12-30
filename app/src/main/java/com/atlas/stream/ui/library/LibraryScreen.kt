@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +78,7 @@ import com.atlas.stream.util.relativeTime
 fun LibraryScreen(
     onItemClick: (String) -> Unit,
     onPlay: (PlaybackRequest) -> Unit,
+    onOpenAbout: () -> Unit,
 ) {
     val container = rememberContainer()
     val viewModel: LibraryViewModel = viewModel(factory = AtlasViewModels.library(container))
@@ -89,13 +91,24 @@ fun LibraryScreen(
                 .statusBarsPadding(),
         ) {
             Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
-                EyebrowText("Saved on this device")
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "Your Library",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = Ivory,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        EyebrowText("Synced to your account")
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Your Library",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = Ivory,
+                        )
+                    }
+                    GlassIconButton(
+                        icon = Icons.Rounded.Info,
+                        contentDescription = "About Atlas",
+                        onClick = onOpenAbout,
+                        size = 42.dp,
+                        iconSize = 20.dp,
+                    )
+                }
                 Spacer(Modifier.height(16.dp))
                 LibraryTabs(
                     selected = state.tab,
@@ -116,7 +129,7 @@ fun LibraryScreen(
                             AtlasEmptyState(
                                 icon = Icons.Rounded.BookmarkBorder,
                                 title = "Nothing saved yet",
-                                message = "Tap My List on any title to keep it here for later. It is stored on this device.",
+                                message = "Tap My List on any title to keep it here for later. It follows your account on every device.",
                                 modifier = Modifier.align(Alignment.TopCenter),
                             )
                         } else {
@@ -143,7 +156,7 @@ fun LibraryScreen(
                             AtlasEmptyState(
                                 icon = Icons.Rounded.History,
                                 title = "No watch history",
-                                message = "Titles you play will appear here. Your progress is saved automatically.",
+                                message = "Titles you play will appear here. Your progress follows your account on every device.",
                                 modifier = Modifier.align(Alignment.TopCenter),
                             )
                         } else {

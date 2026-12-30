@@ -1,11 +1,11 @@
 package com.atlas.stream.data.local
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
-
-@Entity(tableName = "watchlist")
+/**
+ * In-memory models for the user library. The rows live in Supabase
+ * (`public.watchlist` and `public.history`) and follow the user across devices.
+ */
 data class WatchlistEntity(
-    @PrimaryKey val itemId: String,
+    val itemId: String,
     val title: String,
     val category: String,
     /** Genres joined with '|'. */
@@ -15,10 +15,9 @@ data class WatchlistEntity(
     val addedAt: Long,
 )
 
-@Entity(tableName = "history")
 data class HistoryEntity(
     /** "$itemId|$episodeId" - a single title can keep progress for many episodes. */
-    @PrimaryKey val key: String,
+    val key: String,
     val itemId: String,
     val episodeId: String?,
     val title: String,

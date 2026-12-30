@@ -1,0 +1,82 @@
+name: Release APK
+
+# Atlas versioning: push a git tag like v1.2.3 to build and publish that version.
+# versionName = 1.2.3, versionCode = major*10000 + minor*100 + patch (10203).
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Read version from tag
+        id: version
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          name="${tag#v}"
+          if ! [[ "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Tag $tag is not vMAJOR.MINOR.PATCH" >&2
+            exit 1
+          fi
+          IFS=. read -r major minor patch <<< "$name"
+          code=$((major * 10000 + minor * 100 + patch))
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ATLAS_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Missing secret ATLAS_KEYSTORE_BASE64 (base64 of the release keystore .p12)" >&2
+            exit 1
+          fi
+          mkdir -p keystore
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > keystore/atlas-release.p12
+
+      - name: Build release APK
+        env:
+          ATLAS_STORE_PASSWORD: ${{ secrets.ATLAS_STORE_PASSWORD }}
+          ATLAS_KEY_PASSWORD: ${{ secrets.ATLAS_KEY_PASSWORD || secrets.ATLAS_STORE_PASSWORD }}
+          ATLAS_KEY_ALIAS: ${{ secrets.ATLAS_KEY_ALIAS }}
+        run: |
+          if [ -z "$ATLAS_STORE_PASSWORD" ]; then
+            echo "Missing secret ATLAS_STORE_PASSWORD" >&2
+            exit 1
+          fi
+          key_alias="${ATLAS_KEY_ALIAS:-atlas}"
+          ./gradlew assembleRelease --no-daemon \
+            -Patlas.versionName="${{ steps.version.outputs.name }}" \
+            -Patlas.versionCode="${{ steps.version.outputs.code }}" \
+            -Patlas.storeFile=keystore/atlas-release.p12 \
+            -Patlas.keyAlias="$key_alias"
+
+      - name: Name APK
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "atlas-${{ github.ref_name }}.apk"
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Atlas ${{ steps.version.outputs.name }}
+          tag_name: ${{ github.ref_name }}
+          generate_release_notes: true
+          files: atlas-${{ github.ref_name }}.apk

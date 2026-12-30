@@ -3,6 +3,7 @@ package com.atlas.stream.ui.player
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import androidx.annotation.OptIn
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
@@ -12,6 +13,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
@@ -83,6 +85,7 @@ data class PlayerUiState(
  * Watches the player, exposes UI state, and saves progress to Room every ~2 seconds,
  * on pause, on end, on background and when the screen is closed.
  */
+@OptIn(UnstableApi::class)
 class PlayerViewModel(
     private val appContext: Context,
     private val catalogRepository: CatalogRepository,

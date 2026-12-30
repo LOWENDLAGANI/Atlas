@@ -9,6 +9,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.atlas.stream.AppContainer
 import com.atlas.stream.AtlasApp
 import com.atlas.stream.data.model.PlaybackRequest
+import com.atlas.stream.ui.admin.AdminSession
+import com.atlas.stream.ui.admin.AdminViewModel
 import com.atlas.stream.ui.details.DetailsViewModel
 import com.atlas.stream.ui.home.HomeViewModel
 import com.atlas.stream.ui.library.LibraryViewModel
@@ -37,6 +39,10 @@ object AtlasViewModels {
 
     fun details(container: AppContainer, itemId: String): ViewModelProvider.Factory = viewModelFactory {
         initializer { DetailsViewModel(container.catalogRepository, container.libraryRepository, itemId) }
+    }
+
+    fun admin(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
+        initializer { AdminViewModel(container.adminClient, AdminSession.password.orEmpty()) }
     }
 
     fun player(container: AppContainer, request: PlaybackRequest): ViewModelProvider.Factory = viewModelFactory {

@@ -1,0 +1,14 @@
+{
+  "name": "atlas-tools",
+  "private": true,
+  "description": "Backend verification scripts for the Atlas Supabase project.",
+  "type": "module",
+  "scripts": {
+    "verify:db": "node verify_supabase.mjs",
+    "verify:function": "deno run --config deno.json --allow-net --allow-env --allow-read --allow-write verify_function.ts"
+  },
+  "devDependencies": {
+    "aws4fetch": "^1.0.20",
+    "embedded-postgres": "18.7.0-beta.19"
+  }
+}

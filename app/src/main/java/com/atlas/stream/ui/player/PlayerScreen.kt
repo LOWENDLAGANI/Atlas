@@ -80,6 +80,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.atlas.stream.data.model.PlaybackRequest
@@ -110,6 +111,7 @@ private enum class PlayerSheet { SPEED, TRACKS }
  * play/pause, 10s skip, scrubbable timeline, speed sheet, quality/track/source sheet,
  * automatic progress saving.
  */
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun PlayerScreen(
     request: PlaybackRequest,

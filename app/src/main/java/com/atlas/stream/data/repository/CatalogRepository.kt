@@ -1,6 +1,5 @@
 package com.atlas.stream.data.repository
 
-import android.content.res.AssetManager
 import android.util.Log
 import com.atlas.stream.data.model.Catalog
 import com.atlas.stream.data.model.CatalogItem
@@ -16,13 +15,13 @@ import kotlinx.coroutines.withContext
 /**
  * Curated, viewer-only catalog.
  *
- * 1. If [endpoint] is set, fetch JSON from it with Retrofit.
- * 2. Otherwise, or when the request fails, read the bundled mock feed from assets.
- * 3. Cache the result in memory for the lifetime of the process.
+ * The catalog comes only from [endpoint] (the owner's backend). There is no bundled
+ * fallback: when the endpoint is not configured or the request fails, the load fails
+ * and the UI shows its error state.
+ * The result is cached in memory for the lifetime of the process.
  */
 class CatalogRepository(
     private val api: CatalogApi,
-    private val assets: AssetManager,
     private val endpoint: String,
 ) {
     private val mutex = Mutex()
@@ -37,7 +36,7 @@ class CatalogRepository(
         return mutex.withLock {
             cache?.takeIf { !forceRefresh }?.let { return@withLock Result.success(it) }
             runCatching {
-                val loaded = loadFromRemote() ?: loadFromAssets()
+                val loaded = loadFromRemote()
                 cache = loaded
                 loaded
             }.onFailure { Log.w(TAG, "Catalog load failed", it) }
@@ -46,17 +45,9 @@ class CatalogRepository(
 
     suspend fun item(id: String): CatalogItem? = catalog().getOrNull()?.items?.firstOrNull { it.id == id }
 
-    private suspend fun loadFromRemote(): Catalog? {
-        if (!isRemoteConfigured) return null
-        return runCatching { withContext(Dispatchers.IO) { api.getCatalog(endpoint) } }
-            .onFailure { Log.w(TAG, "Remote catalog failed, using bundled mock feed", it) }
-            .getOrNull()
-    }
-
-    private suspend fun loadFromAssets(): Catalog = withContext(Dispatchers.IO) {
-        assets.open(MOCK_ASSET).bufferedReader().use { reader ->
-            CatalogApi.json.decodeFromString(Catalog.serializer(), reader.readText())
-        }
+    private suspend fun loadFromRemote(): Catalog {
+        check(isRemoteConfigured) { "Catalog endpoint is not configured (atlas.catalogEndpoint)" }
+        return withContext(Dispatchers.IO) { api.getCatalog(endpoint) }
     }
 
     /** Resolve the item (and episode for series/anime) into a playable target. */
@@ -90,7 +81,6 @@ class CatalogRepository(
     }
 
     companion object {
-        const val MOCK_ASSET = "mock_catalog.json"
         private const val TAG = "CatalogRepository"
     }
 }

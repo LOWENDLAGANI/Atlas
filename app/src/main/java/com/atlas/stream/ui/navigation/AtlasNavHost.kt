@@ -22,6 +22,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.atlas.stream.data.model.PlaybackRequest
+import com.atlas.stream.ui.about.AboutScreen
+import com.atlas.stream.ui.admin.AdminScreen
+import com.atlas.stream.ui.admin.AdminSession
 import com.atlas.stream.ui.components.AtlasBottomBar
 import com.atlas.stream.ui.components.AtlasTab
 import com.atlas.stream.ui.details.DetailsScreen
@@ -35,6 +38,8 @@ object Routes {
     const val HOME = "home"
     const val SEARCH = "search"
     const val LIBRARY = "library"
+    const val ABOUT = "about"
+    const val ADMIN = "admin"
     const val DETAILS = "details/{itemId}"
     const val PLAYER = "player?itemId={itemId}&episodeId={episodeId}&position={position}&source={source}"
 
@@ -81,6 +86,26 @@ fun AtlasNavHost() {
                 LibraryScreen(
                     onItemClick = { itemId -> navController.navigate(Routes.details(itemId)) },
                     onPlay = { request -> navController.navigate(Routes.player(request)) },
+                    onOpenAbout = { navController.navigate(Routes.ABOUT) },
+                )
+            }
+
+            composable(Routes.ABOUT) {
+                AboutScreen(
+                    onBack = { navController.popBackStack() },
+                    onUnlocked = { password ->
+                        AdminSession.password = password
+                        navController.navigate(Routes.ADMIN)
+                    },
+                )
+            }
+
+            composable(Routes.ADMIN) {
+                AdminScreen(
+                    onExit = {
+                        AdminSession.password = null
+                        navController.popBackStack()
+                    },
                 )
             }
 

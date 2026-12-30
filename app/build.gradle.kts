@@ -3,10 +3,31 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.ksp)
 }
 
 val catalogEndpoint: String = (project.findProperty("atlas.catalogEndpoint") as String?).orEmpty()
+val supabaseAnonKey: String = (project.findProperty("atlas.supabaseAnonKey") as String?).orEmpty()
+
+// App version. CI sets these from the git tag (for example v1.2.3 -> name 1.2.3, code 10203).
+val appVersionName: String = (project.findProperty("atlas.versionName") as String?)
+    ?.takeIf { it.isNotBlank() } ?: "1.0.0"
+val appVersionCode: Int = (project.findProperty("atlas.versionCode") as String?)
+    ?.toIntOrNull() ?: 1
+
+/**
+ * Release signing is read from gradle.properties, -P flags, or the environment.
+ * The repo ships a local development keystore so `assembleRelease` works out of the box.
+ * See keystore/README.md: replace it with your own keystore before publishing anything.
+ */
+val atlasStoreFile: String = (project.findProperty("atlas.storeFile") as String?)?.takeIf { it.isNotBlank() }
+    ?: "keystore/atlas-release.p12"
+val atlasStorePassword: String = System.getenv("ATLAS_STORE_PASSWORD")?.takeIf { it.isNotBlank() }
+    ?: (project.findProperty("atlas.storePassword") as String?)
+    ?: "atlasdev123"
+val atlasKeyAlias: String = (project.findProperty("atlas.keyAlias") as String?) ?: "atlas"
+val atlasKeyPassword: String = System.getenv("ATLAS_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+    ?: (project.findProperty("atlas.keyPassword") as String?)
+    ?: atlasStorePassword
 
 android {
     namespace = "com.atlas.stream"
@@ -16,15 +37,27 @@ android {
         applicationId = "com.atlas.stream"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         buildConfigField("String", "CATALOG_ENDPOINT", "\"$catalogEndpoint\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file(atlasStoreFile)
+            storePassword = atlasStorePassword
+            keyAlias = atlasKeyAlias
+            keyPassword = atlasKeyPassword
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -70,10 +103,6 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     implementation(libs.androidx.navigation.compose)
-
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
-    ksp(libs.androidx.room.compiler)
 
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.exoplayer.hls)

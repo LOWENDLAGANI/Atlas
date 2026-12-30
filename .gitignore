@@ -12,3 +12,7 @@
 *.aab
 *.keystore
 *.jks
+*.p12
+
+# Node tooling (tools/)
+node_modules/
