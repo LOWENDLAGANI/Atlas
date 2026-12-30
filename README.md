@@ -130,6 +130,46 @@ R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... \
 The bucket needs a CORS rule only if you later load it from a web page. The Android player
 and Coil load the URLs directly, so no CORS rule is needed.
 
+### Bulk upload from the browser or the app admin panel
+
+Use the interactive upload page instead of adding rows by hand:
+
+- In the app: admin panel > cloud upload icon > **Bulk upload**.
+- In a browser on a computer: `https://jmcyhjqjzjpswqnbvjbp.supabase.co/functions/v1/web`
+
+Steps:
+
+1. Unlock with the admin password.
+2. Enter the Cloudflare R2 settings once: account ID, bucket name, public base URL (`https://pub-xxxx.r2.dev` or your domain), access key ID, and secret access key. Tap **Save R2 settings**, then **Allow browser uploads** to set the bucket CORS rule.
+3. Pick a folder with one subfolder per title, for example:
+
+   ```
+   my-library/
+     my-movie/
+       movie.mp4
+       poster.jpg
+       backdrop.jpg
+       info.json
+     my-series/
+       poster.jpg
+       info.json
+       S01E01.mp4
+       S01E02.mp4
+   ```
+
+   `info.json` is optional. It can hold `title`, `category`, `genres`, `synopsis`, `year` and `rating`. Video names like `S01E02.mp4` become episodes. You can also pick loose video files; each becomes one title.
+4. Check the details on the page, then tap **Upload and create titles**. The page uploads the files directly to R2 and creates the item, episode and source rows in Supabase.
+
+Re-running the same upload updates the details and skips duplicate video links. The upload uses short-lived signed URLs from the `upload` edge function, so R2 keys stay in Supabase.
+
+Edge functions used by the page (deploy once):
+
+```bash
+supabase functions deploy admin --no-verify-jwt
+supabase functions deploy upload --no-verify-jwt
+supabase functions deploy web --no-verify-jwt
+```
+
 ### 3. Add the catalog rows in Supabase
 
 Edit the tables with the service role (Supabase Studio or SQL). Set `hosted_on_server` to

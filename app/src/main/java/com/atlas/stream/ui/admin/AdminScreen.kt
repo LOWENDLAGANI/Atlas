@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
@@ -98,6 +99,15 @@ fun AdminScreen(onExit: () -> Unit) {
     var deleteCandidate by remember { mutableStateOf<AdminItemRow?>(null) }
     var showChangePassword by remember { mutableStateOf(false) }
     var showUpdateConfig by remember { mutableStateOf(false) }
+    var showBulkUpload by remember { mutableStateOf(false) }
+
+    if (showBulkUpload) {
+        BulkUploadScreen(
+            url = container.webAdminUrl,
+            onBack = { showBulkUpload = false },
+        )
+        return
+    }
 
     BackHandler {
         if (openItemId != null) {
@@ -120,6 +130,13 @@ fun AdminScreen(onExit: () -> Unit) {
                     title = "Admin panel",
                     onBack = onExit,
                     actions = {
+                        GlassIconButton(
+                            icon = Icons.Rounded.CloudUpload,
+                            contentDescription = "Bulk upload",
+                            onClick = { showBulkUpload = true },
+                            size = 40.dp,
+                            iconSize = 18.dp,
+                        )
                         GlassIconButton(
                             icon = Icons.Rounded.SystemUpdateAlt,
                             contentDescription = "App update settings",

@@ -293,6 +293,23 @@ try {
     anonUpdateWrite && updateStillDefault.rows[0].required === false,
   );
 
+  console.log('\n[7c] r2 config');
+  const r2Row = await client.query('select * from public.r2_config where id = 1');
+  check('r2_config has one default row', r2Row.rows.length === 1);
+
+  let anonR2Read;
+  await client.query('set role anon');
+  try {
+    anonR2Read = await client.query('select count(*) from public.r2_config');
+  } catch (err) {
+    anonR2Read = { error: err.message };
+  }
+  await client.query('reset role');
+  check(
+    'anon cannot read r2_config',
+    !!anonR2Read.error || anonR2Read.rows[0].count === '0',
+  );
+
   console.log('\n[8] per-user library (watchlist + history) RLS');
   const userA = '00000000-0000-0000-0000-000000000001';
   const userB = '00000000-0000-0000-0000-000000000002';

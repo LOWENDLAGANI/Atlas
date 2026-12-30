@@ -20,6 +20,8 @@
 //   delete_source    -> { id }
 //   get_update_config  -> { latestVersionCode, latestVersionName, updateUrl, notes, required }
 //   save_update_config -> same fields                     (required: force update before app use)
+//   get_r2_config      -> R2 settings without the secret key
+//   save_r2_config     -> { accountId, bucket, publicBaseUrl, accessKeyId, secretAccessKey }
 //
 // Deploy: supabase functions deploy admin --no-verify-jwt
 
@@ -398,6 +400,66 @@ Deno.serve(async (req: Request): Promise<Response> => {
           notes: row.notes,
           required: row.required,
         });
+      }
+
+      case 'get_r2_config': {
+        const { data, error } = await supabase
+          .from('r2_config')
+          .select('*')
+          .eq('id', 1)
+          .maybeSingle();
+        if (error) {
+          console.error('admin: get_r2_config failed', error);
+          return fail('Could not load R2 settings', 500);
+        }
+        const row = (data ?? {}) as Row;
+        return ok({
+          accountId: row.account_id ?? '',
+          bucket: row.bucket ?? '',
+          publicBaseUrl: row.public_base_url ?? '',
+          accessKeyId: row.access_key_id ?? '',
+          hasSecretAccessKey: text(row.secret_access_key).length > 0,
+        });
+      }
+
+      case 'save_r2_config': {
+        const accountId = text(payload.accountId);
+        const bucket = text(payload.bucket);
+        const publicBaseUrl = text(payload.publicBaseUrl).replace(/\/+$/, '');
+        const accessKeyId = text(payload.accessKeyId);
+        const secretAccessKey = text(payload.secretAccessKey);
+        if (!accountId) return fail('R2 account ID is required');
+        if (!bucket) return fail('R2 bucket name is required');
+        if (!/^https?:\/\//i.test(publicBaseUrl)) {
+          return fail('Public base URL must start with https://');
+        }
+        if (!accessKeyId) return fail('R2 access key ID is required');
+        const existing = await supabase
+          .from('r2_config')
+          .select('secret_access_key')
+          .eq('id', 1)
+          .maybeSingle();
+        if (existing.error) {
+          console.error('admin: read r2_config failed', existing.error);
+          return fail('Could not save R2 settings', 500);
+        }
+        const finalSecret = secretAccessKey || (existing.data?.secret_access_key ?? '');
+        if (!finalSecret) return fail('R2 secret access key is required');
+        const row = {
+          id: 1,
+          account_id: accountId,
+          bucket,
+          public_base_url: publicBaseUrl,
+          access_key_id: accessKeyId,
+          secret_access_key: finalSecret,
+          updated_at: new Date().toISOString(),
+        };
+        const { error } = await supabase.from('r2_config').upsert(row, { onConflict: 'id' });
+        if (error) {
+          console.error('admin: save_r2_config failed', error);
+          return fail(error.message || 'Could not save R2 settings');
+        }
+        return ok({ accountId, bucket, publicBaseUrl, accessKeyId, hasSecretAccessKey: true });
       }
 
       default:

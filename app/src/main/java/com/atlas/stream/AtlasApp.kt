@@ -65,6 +65,11 @@ class AppContainer(context: Context) {
 
     val adminClient: AdminClient by lazy { AdminClient(AdminApi.create(), adminEndpoint) }
 
+    /** Interactive bulk upload web page, served by the `web` edge function. */
+    val webAdminUrl: String by lazy {
+        if (supabaseUrl.isBlank()) "" else "$supabaseUrl/functions/v1/web"
+    }
+
     val updateRepository: UpdateRepository by lazy {
         UpdateRepository(
             api = UpdateApi.create(supabaseUrl),
