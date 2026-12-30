@@ -31,10 +31,11 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 ```
 
 The signed release APK is written to `app/build/outputs/apk/release/app-release.apk`. Release
-signing uses the local development keystore in `keystore/`, configurable through the
-`atlas.storeFile`, `atlas.storePassword`, `atlas.keyAlias` and `atlas.keyPassword` Gradle
-properties (or the `ATLAS_STORE_PASSWORD` / `ATLAS_KEY_PASSWORD` environment variables).
-See [keystore/README.md](keystore/README.md) before publishing anything.
+signing uses the keystore in `keystore/` with credentials from the ignored file
+`keystore/keystore.properties` (or the `ATLAS_STORE_PASSWORD` / `ATLAS_KEY_PASSWORD`
+environment variables). The same keystore and passwords are stored in the GitHub Actions
+secrets, so tagged releases build without extra setup. See
+[keystore/README.md](keystore/README.md) and keep a backup of the keystore.
 
 A clean build needs `local.properties` with your SDK path, for example:
 
@@ -65,12 +66,14 @@ A tag named `vMAJOR.MINOR.PATCH` sets `versionName = MAJOR.MINOR.PATCH` and
 `versionCode = MAJOR*10000 + MINOR*100 + PATCH` (so `v1.2.3` becomes version code `10203`).
 The workflow builds the signed release APK and attaches `atlas-v1.2.3.apk` to a GitHub release.
 
-Add these repository secrets under **Settings > Secrets and variables > Actions**:
+These repository secrets are already configured under **Settings > Secrets and variables > Actions**:
 
-- `ATLAS_KEYSTORE_BASE64`: base64 of your release keystore `.p12` (`base64 -w0 atlas-release.p12`)
+- `ATLAS_KEYSTORE_BASE64`: base64 of the release keystore `.p12`
 - `ATLAS_STORE_PASSWORD`: keystore password
-- `ATLAS_KEY_PASSWORD`: key password (optional; falls back to the store password)
-- `ATLAS_KEY_ALIAS`: key alias (optional; defaults to `atlas`)
+- `ATLAS_KEY_PASSWORD`: key password
+- `ATLAS_KEY_ALIAS`: key alias (`atlas`)
+
+Replace them only if you rotate the keystore.
 
 The in-app updater checks `public.app_config` in Supabase when the app starts. Open the
 admin panel and tap the update icon in the top bar to set the latest version code, version

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -19,13 +21,23 @@ val appVersionCode: Int = (project.findProperty("atlas.versionCode") as String?)
  * The repo ships a local development keystore so `assembleRelease` works out of the box.
  * See keystore/README.md: replace it with your own keystore before publishing anything.
  */
+// Local release credentials live in keystore/keystore.properties (gitignored).
+val localKeystoreProps = Properties().apply {
+    val file = rootProject.file("keystore/keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
 val atlasStoreFile: String = (project.findProperty("atlas.storeFile") as String?)?.takeIf { it.isNotBlank() }
+    ?: localKeystoreProps.getProperty("storeFile")?.takeIf { it.isNotBlank() }
     ?: "keystore/atlas-release.p12"
 val atlasStorePassword: String = System.getenv("ATLAS_STORE_PASSWORD")?.takeIf { it.isNotBlank() }
+    ?: localKeystoreProps.getProperty("storePassword")?.takeIf { it.isNotBlank() }
     ?: (project.findProperty("atlas.storePassword") as String?)
     ?: "atlasdev123"
-val atlasKeyAlias: String = (project.findProperty("atlas.keyAlias") as String?) ?: "atlas"
+val atlasKeyAlias: String = localKeystoreProps.getProperty("keyAlias")?.takeIf { it.isNotBlank() }
+    ?: (project.findProperty("atlas.keyAlias") as String?)
+    ?: "atlas"
 val atlasKeyPassword: String = System.getenv("ATLAS_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+    ?: localKeystoreProps.getProperty("keyPassword")?.takeIf { it.isNotBlank() }
     ?: (project.findProperty("atlas.keyPassword") as String?)
     ?: atlasStorePassword
 
