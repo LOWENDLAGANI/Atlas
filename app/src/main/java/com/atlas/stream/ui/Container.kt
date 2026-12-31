@@ -30,15 +30,28 @@ object AtlasViewModels {
     }
 
     fun search(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-        initializer { SearchViewModel(container.catalogRepository) }
+        initializer { SearchViewModel(container.catalogRepository, container.appContext) }
     }
 
     fun library(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-        initializer { LibraryViewModel(container.libraryRepository) }
+        initializer {
+            LibraryViewModel(
+                container.libraryRepository,
+                container.downloadRepository,
+                container.profileRepository,
+            )
+        }
     }
 
     fun details(container: AppContainer, itemId: String): ViewModelProvider.Factory = viewModelFactory {
-        initializer { DetailsViewModel(container.catalogRepository, container.libraryRepository, itemId) }
+        initializer {
+            DetailsViewModel(
+                catalogRepository = container.catalogRepository,
+                libraryRepository = container.libraryRepository,
+                downloadRepository = container.downloadRepository,
+                itemId = itemId,
+            )
+        }
     }
 
     fun admin(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
@@ -51,6 +64,7 @@ object AtlasViewModels {
                 appContext = container.appContext,
                 catalogRepository = container.catalogRepository,
                 libraryRepository = container.libraryRepository,
+                downloadRepository = container.downloadRepository,
                 request = request,
             )
         }

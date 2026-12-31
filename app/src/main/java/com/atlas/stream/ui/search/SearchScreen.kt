@@ -86,10 +86,49 @@ fun SearchScreen(
                 )
                 Spacer(Modifier.height(16.dp))
                 SearchField(
-                    value = state.query,
+                    value = state.input,
                     onValueChange = viewModel::onQueryChange,
                     onClear = { viewModel.onQueryChange("") },
                 )
+            }
+
+            // Recent searches, shown while the search field is empty.
+            if (state.input.isBlank() && state.category == null && state.genre == null && state.recent.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, top = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    EyebrowText("Recent searches", color = TextSecondary)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = "Clear",
+                        color = Champagne,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable { viewModel.clearRecent() }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    state.recent.forEach { term ->
+                        AtlasChoiceChip(
+                            text = term,
+                            selected = false,
+                            onClick = { viewModel.onQueryChange(term) },
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(14.dp))
@@ -218,6 +257,7 @@ fun SearchScreen(
                                 item = item,
                                 onClick = {
                                     focusManager.clearFocus()
+                                    viewModel.recordSearch(state.query)
                                     onItemClick(item.id)
                                 },
                                 modifier = Modifier.fillMaxWidth(),

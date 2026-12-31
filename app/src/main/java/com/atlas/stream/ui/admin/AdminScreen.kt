@@ -876,6 +876,9 @@ private fun ItemEditorDialog(
     var duration by remember(item.id) { mutableStateOf(item.durationMinutes?.toString().orEmpty()) }
     var posterUrl by remember(item.id) { mutableStateOf(item.posterUrl.orEmpty()) }
     var backdropUrl by remember(item.id) { mutableStateOf(item.backdropUrl.orEmpty()) }
+    var trailerUrl by remember(item.id) { mutableStateOf(item.trailerUrl.orEmpty()) }
+    var introStart by remember(item.id) { mutableStateOf(item.introStartMs?.let { (it / 1000).toString() }.orEmpty()) }
+    var introEnd by remember(item.id) { mutableStateOf(item.introEndMs?.let { (it / 1000).toString() }.orEmpty()) }
     var featured by remember(item.id) { mutableStateOf(item.featured) }
     var sortOrder by remember(item.id) { mutableStateOf(item.sortOrder.toString()) }
     var localError by remember { mutableStateOf<String?>(null) }
@@ -891,6 +894,8 @@ private fun ItemEditorDialog(
                 rating.isNotBlank() && rating.trim().toDoubleOrNull() == null -> localError = "Rating must be a number from 0 to 10"
                 duration.isNotBlank() && duration.trim().toIntOrNull() == null -> localError = "Duration must be a whole number of minutes"
                 sortOrder.isNotBlank() && sortOrder.trim().toIntOrNull() == null -> localError = "Sort order must be a whole number"
+                introStart.isNotBlank() && introStart.trim().toDoubleOrNull() == null -> localError = "Intro start must be a number of seconds"
+                introEnd.isNotBlank() && introEnd.trim().toDoubleOrNull() == null -> localError = "Intro end must be a number of seconds"
                 else -> {
                     localError = null
                     onSave(
@@ -906,6 +911,9 @@ private fun ItemEditorDialog(
                             durationMinutes = duration.trim().toIntOrNull(),
                             posterUrl = posterUrl.trim().ifBlank { null },
                             backdropUrl = backdropUrl.trim().ifBlank { null },
+                            trailerUrl = trailerUrl.trim().ifBlank { null },
+                            introStartMs = introStart.trim().toDoubleOrNull()?.let { (it * 1000).toLong() },
+                            introEndMs = introEnd.trim().toDoubleOrNull()?.let { (it * 1000).toLong() },
                             featured = featured,
                             sortOrder = sortOrder.trim().toIntOrNull() ?: 0,
                         ),
@@ -978,6 +986,30 @@ private fun ItemEditorDialog(
             onChange = { backdropUrl = it },
             keyboardType = KeyboardType.Uri,
         )
+        Spacer(Modifier.height(8.dp))
+        AdminField(
+            label = "Trailer URL (optional)",
+            value = trailerUrl,
+            onChange = { trailerUrl = it },
+            keyboardType = KeyboardType.Uri,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AdminField(
+                label = "Intro start (s)",
+                value = introStart,
+                onChange = { introStart = it },
+                modifier = Modifier.weight(1f),
+                keyboardType = KeyboardType.Decimal,
+            )
+            AdminField(
+                label = "Intro end (s)",
+                value = introEnd,
+                onChange = { introEnd = it },
+                modifier = Modifier.weight(1f),
+                keyboardType = KeyboardType.Decimal,
+            )
+        }
         SwitchRow(label = "Featured on home", checked = featured, onChange = { featured = it })
         localError?.let { error ->
             Spacer(Modifier.height(8.dp))
@@ -1004,6 +1036,8 @@ private fun EpisodeEditorDialog(
     var number by remember(episode.id) { mutableStateOf(episode.number.toString()) }
     var synopsis by remember(episode.id) { mutableStateOf(episode.synopsis) }
     var duration by remember(episode.id) { mutableStateOf(episode.durationMinutes?.toString().orEmpty()) }
+    var introStart by remember(episode.id) { mutableStateOf(episode.introStartMs?.let { (it / 1000).toString() }.orEmpty()) }
+    var introEnd by remember(episode.id) { mutableStateOf(episode.introEndMs?.let { (it / 1000).toString() }.orEmpty()) }
     var thumbnailUrl by remember(episode.id) { mutableStateOf(episode.thumbnailUrl.orEmpty()) }
     var localError by remember { mutableStateOf<String?>(null) }
 
@@ -1017,6 +1051,8 @@ private fun EpisodeEditorDialog(
                 season.trim().toIntOrNull() == null || (season.trim().toIntOrNull() ?: 0) < 1 -> localError = "Season must be 1 or more"
                 number.trim().toIntOrNull() == null || (number.trim().toIntOrNull() ?: 0) < 1 -> localError = "Episode number must be 1 or more"
                 duration.isNotBlank() && duration.trim().toIntOrNull() == null -> localError = "Duration must be a whole number of minutes"
+                introStart.isNotBlank() && introStart.trim().toDoubleOrNull() == null -> localError = "Intro start must be a number of seconds"
+                introEnd.isNotBlank() && introEnd.trim().toDoubleOrNull() == null -> localError = "Intro end must be a number of seconds"
                 else -> {
                     localError = null
                     onSave(
@@ -1027,6 +1063,8 @@ private fun EpisodeEditorDialog(
                             number = number.trim().toInt(),
                             synopsis = synopsis.trim(),
                             durationMinutes = duration.trim().toIntOrNull(),
+                            introStartMs = introStart.trim().toDoubleOrNull()?.let { (it * 1000).toLong() },
+                            introEndMs = introEnd.trim().toDoubleOrNull()?.let { (it * 1000).toLong() },
                             thumbnailUrl = thumbnailUrl.trim().ifBlank { null },
                         ),
                     )
@@ -1068,6 +1106,23 @@ private fun EpisodeEditorDialog(
             onChange = { duration = it },
             keyboardType = KeyboardType.Number,
         )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AdminField(
+                label = "Intro start (s)",
+                value = introStart,
+                onChange = { introStart = it },
+                modifier = Modifier.weight(1f),
+                keyboardType = KeyboardType.Decimal,
+            )
+            AdminField(
+                label = "Intro end (s)",
+                value = introEnd,
+                onChange = { introEnd = it },
+                modifier = Modifier.weight(1f),
+                keyboardType = KeyboardType.Decimal,
+            )
+        }
         Spacer(Modifier.height(8.dp))
         AdminField(
             label = "Thumbnail URL",

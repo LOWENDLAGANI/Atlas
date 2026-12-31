@@ -20,7 +20,9 @@
 //   delete_source    -> { id }
 //   get_update_config  -> { latestVersionCode, latestVersionName, updateUrl, notes, required }
 //   save_update_config -> same fields                     (required: force update before app use)
-//   get_r2_config      -> R2 settings without the secret key
+//   get_storage_configs -> all storage provider settings without secrets
+//   save_storage_config -> { provider: 'r2'|'b2'|'cloudinary', ...fields }
+//   get_r2_config      -> R2 settings without the secret key (old name of get_storage_configs for r2)
 //   save_r2_config     -> { accountId, bucket, publicBaseUrl, accessKeyId, secretAccessKey }
 //
 // Deploy: supabase functions deploy admin --no-verify-jwt
@@ -197,6 +199,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
             number: Number(e.number),
             synopsis: e.synopsis ?? '',
             durationMinutes: e.duration_minutes ?? null,
+            introStartMs: e.intro_start_ms ?? null,
+            introEndMs: e.intro_end_ms ?? null,
             thumbnailUrl: e.thumbnail_url ?? null,
             sources: sourcesByEpisode.get(e.id) ?? [],
           };
@@ -218,6 +222,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
           posterUrl: i.poster_url ?? null,
           backdropUrl: i.backdrop_url ?? null,
           featured: i.featured === true,
+          trailerUrl: i.trailer_url ?? null,
+          introStartMs: i.intro_start_ms ?? null,
+          introEndMs: i.intro_end_ms ?? null,
           sortOrder: Number(i.sort_order ?? 0),
           sources: sourcesByItem.get(i.id) ?? [],
           episodes: episodesByItem.get(i.id) ?? [],
@@ -247,6 +254,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
           poster_url: nullableText(payload.posterUrl),
           backdrop_url: nullableText(payload.backdropUrl),
           featured: payload.featured === true,
+          trailer_url: nullableText(payload.trailerUrl),
+          intro_start_ms: nullableInt(payload.introStartMs),
+          intro_end_ms: nullableInt(payload.introEndMs),
           sort_order: intOr(payload.sortOrder, 0),
         };
         const { error } = await supabase.from('items').upsert(row, { onConflict: 'id' });
@@ -284,6 +294,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
           number: intOr(payload.number, 1),
           synopsis: text(payload.synopsis),
           duration_minutes: nullableInt(payload.durationMinutes),
+          intro_start_ms: nullableInt(payload.introStartMs),
+          intro_end_ms: nullableInt(payload.introEndMs),
           thumbnail_url: nullableText(payload.thumbnailUrl),
         };
         const { error } = await supabase.from('episodes').upsert(row, { onConflict: 'id' });
@@ -402,11 +414,120 @@ Deno.serve(async (req: Request): Promise<Response> => {
         });
       }
 
+      case 'get_storage_configs': {
+        const { data, error } = await supabase.from('storage_config').select('*');
+        if (error) {
+          console.error('admin: get_storage_configs failed', error);
+          return fail('Could not load storage settings', 500);
+        }
+        const rows: Row[] = Array.isArray(data) ? data : [];
+        const pick = (provider: string): Row => rows.find((r) => r.provider === provider) ?? {};
+        const r2 = pick('r2');
+        const b2 = pick('b2');
+        const cl = pick('cloudinary');
+        return ok({
+          r2: {
+            accountId: r2.account_id ?? '',
+            bucket: r2.bucket ?? '',
+            publicBaseUrl: r2.public_base_url ?? '',
+            accessKeyId: r2.access_key_id ?? '',
+            hasSecretAccessKey: text(r2.secret_access_key).length > 0,
+          },
+          b2: {
+            endpoint: b2.account_id ?? '',
+            bucket: b2.bucket ?? '',
+            publicBaseUrl: b2.public_base_url ?? '',
+            keyId: b2.access_key_id ?? '',
+            hasApplicationKey: text(b2.secret_access_key).length > 0,
+          },
+          cloudinary: {
+            cloudName: cl.cloud_name ?? '',
+            apiKey: cl.api_key ?? '',
+            hasApiSecret: text(cl.api_secret).length > 0,
+          },
+        });
+      }
+
+      case 'save_storage_config': {
+        const provider = text(payload.provider).toLowerCase();
+        if (provider !== 'r2' && provider !== 'b2' && provider !== 'cloudinary') {
+          return fail('Unknown storage provider');
+        }
+        const existing = await supabase
+          .from('storage_config')
+          .select('*')
+          .eq('provider', provider)
+          .maybeSingle();
+        if (existing.error) {
+          console.error('admin: read storage_config failed', existing.error);
+          return fail('Could not save storage settings', 500);
+        }
+        const prev = (existing.data ?? {}) as Row;
+        const publicBaseUrl = text(payload.publicBaseUrl).replace(/\/+$/, '');
+        if (publicBaseUrl && !/^https?:\/\//i.test(publicBaseUrl)) {
+          return fail('Public base URL must start with https://');
+        }
+
+        let row: Row;
+        if (provider === 'r2' || provider === 'b2') {
+          const accountId = text(payload.accountId ?? payload.endpoint).replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+          const bucket = text(payload.bucket);
+          const accessKeyId = text(payload.accessKeyId ?? payload.keyId);
+          const secret = text(payload.secretAccessKey ?? payload.applicationKey);
+          const label = provider === 'r2' ? 'R2' : 'B2';
+          if (!accountId) return fail(provider === 'r2' ? 'R2 account ID is required' : 'B2 endpoint is required');
+          if (!bucket) return fail(`${label} bucket name is required`);
+          if (!/^https?:\/\//i.test(publicBaseUrl)) return fail('Public base URL must start with https://');
+          if (!accessKeyId) return fail(provider === 'r2' ? 'R2 access key ID is required' : 'B2 key ID is required');
+          const finalSecret = secret || text(prev.secret_access_key);
+          if (!finalSecret) return fail(provider === 'r2' ? 'R2 secret access key is required' : 'B2 application key is required');
+          row = {
+            provider,
+            account_id: accountId,
+            bucket,
+            public_base_url: publicBaseUrl,
+            access_key_id: accessKeyId,
+            secret_access_key: finalSecret,
+            cloud_name: '',
+            api_key: '',
+            api_secret: '',
+            updated_at: new Date().toISOString(),
+          };
+        } else {
+          const cloudName = text(payload.cloudName);
+          const apiKey = text(payload.apiKey);
+          const apiSecret = text(payload.apiSecret);
+          if (!cloudName) return fail('Cloudinary cloud name is required');
+          if (!apiKey) return fail('Cloudinary API key is required');
+          const finalSecret = apiSecret || text(prev.api_secret);
+          if (!finalSecret) return fail('Cloudinary API secret is required');
+          row = {
+            provider,
+            account_id: '',
+            bucket: '',
+            public_base_url: '',
+            access_key_id: '',
+            secret_access_key: '',
+            cloud_name: cloudName,
+            api_key: apiKey,
+            api_secret: finalSecret,
+            updated_at: new Date().toISOString(),
+          };
+        }
+
+        const { error } = await supabase.from('storage_config').upsert(row, { onConflict: 'provider' });
+        if (error) {
+          console.error('admin: save_storage_config failed', error);
+          return fail(error.message || 'Could not save storage settings');
+        }
+        return ok({ provider });
+      }
+
       case 'get_r2_config': {
         const { data, error } = await supabase
-          .from('r2_config')
+          .from('storage_config')
           .select('*')
-          .eq('id', 1)
+          .eq('provider', 'r2')
           .maybeSingle();
         if (error) {
           console.error('admin: get_r2_config failed', error);
@@ -423,30 +544,30 @@ Deno.serve(async (req: Request): Promise<Response> => {
       }
 
       case 'save_r2_config': {
+        const res = await supabase
+          .from('storage_config')
+          .select('secret_access_key')
+          .eq('provider', 'r2')
+          .maybeSingle();
+        if (res.error) {
+          console.error('admin: read storage_config failed', res.error);
+          return fail('Could not save R2 settings', 500);
+        }
         const accountId = text(payload.accountId);
         const bucket = text(payload.bucket);
         const publicBaseUrl = text(payload.publicBaseUrl).replace(/\/+$/, '');
         const accessKeyId = text(payload.accessKeyId);
-        const secretAccessKey = text(payload.secretAccessKey);
+        const secret = text(payload.secretAccessKey);
         if (!accountId) return fail('R2 account ID is required');
         if (!bucket) return fail('R2 bucket name is required');
         if (!/^https?:\/\//i.test(publicBaseUrl)) {
           return fail('Public base URL must start with https://');
         }
         if (!accessKeyId) return fail('R2 access key ID is required');
-        const existing = await supabase
-          .from('r2_config')
-          .select('secret_access_key')
-          .eq('id', 1)
-          .maybeSingle();
-        if (existing.error) {
-          console.error('admin: read r2_config failed', existing.error);
-          return fail('Could not save R2 settings', 500);
-        }
-        const finalSecret = secretAccessKey || (existing.data?.secret_access_key ?? '');
+        const finalSecret = secret || (res.data?.secret_access_key ?? '');
         if (!finalSecret) return fail('R2 secret access key is required');
         const row = {
-          id: 1,
+          provider: 'r2',
           account_id: accountId,
           bucket,
           public_base_url: publicBaseUrl,
@@ -454,7 +575,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           secret_access_key: finalSecret,
           updated_at: new Date().toISOString(),
         };
-        const { error } = await supabase.from('r2_config').upsert(row, { onConflict: 'id' });
+        const { error } = await supabase.from('storage_config').upsert(row, { onConflict: 'provider' });
         if (error) {
           console.error('admin: save_r2_config failed', error);
           return fail(error.message || 'Could not save R2 settings');

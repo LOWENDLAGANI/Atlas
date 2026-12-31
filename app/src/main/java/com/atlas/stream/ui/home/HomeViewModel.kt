@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 data class HomeSection(
     val category: MediaCategory,
@@ -28,6 +29,12 @@ data class HomeUiState(
     val error: String? = null,
     val hero: List<CatalogItem> = emptyList(),
     val continueWatching: List<HistoryEntity> = emptyList(),
+    /** Ranked row with big numbers, like a Top 10. */
+    val topTen: List<CatalogItem> = emptyList(),
+    /** Recent titles, shown as wide backdrop cards. */
+    val newest: List<CatalogItem> = emptyList(),
+    /** Highest rated titles, shown as wide backdrop cards. */
+    val topRated: List<CatalogItem> = emptyList(),
     val sections: List<HomeSection> = emptyList(),
 )
 
@@ -51,6 +58,9 @@ class HomeViewModel(
             error = loadError,
             hero = heroItems(loaded),
             continueWatching = continueWatching,
+            topTen = topTen(loaded),
+            newest = newest(loaded),
+            topRated = topRated(loaded),
             sections = buildSections(loaded),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
@@ -80,6 +90,34 @@ class HomeViewModel(
         if (catalog == null) return emptyList()
         val featured = catalog.items.filter { it.featured }
         return if (featured.isNotEmpty()) featured else catalog.items.take(3)
+    }
+
+    private fun topTen(catalog: Catalog?): List<CatalogItem> {
+        if (catalog == null) return emptyList()
+        return catalog.items
+            .sortedWith(
+                compareByDescending<CatalogItem> { it.featured }
+                    .thenByDescending { it.rating ?: 0.0 }
+                    .thenByDescending { it.year ?: 0 },
+            )
+            .take(10)
+    }
+
+    private fun newest(catalog: Catalog?): List<CatalogItem> {
+        if (catalog == null) return emptyList()
+        val thisYear = Calendar.getInstance().get(Calendar.YEAR)
+        val dated = catalog.items.filter { (it.year ?: 0) > 0 }
+        val recent = dated.filter { (it.year ?: 0) >= thisYear - 1 }
+        val pool = if (recent.isNotEmpty()) recent else dated
+        return pool.sortedByDescending { it.year ?: 0 }.take(10)
+    }
+
+    private fun topRated(catalog: Catalog?): List<CatalogItem> {
+        if (catalog == null) return emptyList()
+        return catalog.items
+            .filter { (it.rating ?: 0.0) > 0.0 }
+            .sortedByDescending { it.rating ?: 0.0 }
+            .take(10)
     }
 
     private fun buildSections(catalog: Catalog?): List<HomeSection> {

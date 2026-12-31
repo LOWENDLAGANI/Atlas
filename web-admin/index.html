@@ -39,7 +39,7 @@
       <button class="tab" data-tab="url">Add video</button>
       <button class="tab" data-tab="bulk">Bulk upload</button>
       <button class="tab" data-tab="update">App update</button>
-      <button class="tab" data-tab="r2">R2 storage</button>
+      <button class="tab" data-tab="storage">Storage</button>
       <button class="tab" data-tab="password">Password</button>
     </nav>
     <button id="lockBtn" class="btn ghost small">Lock</button>
@@ -66,13 +66,13 @@
     <!-- Load from URL -->
     <section id="tab-url" class="tabpane" hidden>
       <div class="card">
-        <h2>Videos in your Cloudflare bucket</h2>
-        <p class="hint">Upload videos to your Cloudflare R2 bucket (for example in the Cloudflare dashboard). They show in this list. Pick one to load it, then complete all the details below.</p>
+        <h2>Videos in your storage</h2>
+        <p class="hint">All your files show in one list, whatever storage they are in. Pick a video to load it, then complete all the details below.</p>
         <div class="row wrap">
           <button id="r2ListBtn" class="btn ghost small">Refresh list</button>
           <span id="r2ListMsg" class="msg"></span>
         </div>
-        <div id="r2ObjectList" class="r2-list"><p class="muted">Press Refresh list to load the bucket files.</p></div>
+        <div id="r2ObjectList" class="r2-list"><p class="muted">Press Refresh list to load the storage files.</p></div>
       </div>
       <div class="url-layout">
         <div class="card">
@@ -168,8 +168,8 @@
     <!-- Bulk upload -->
     <section id="tab-bulk" class="tabpane" hidden>
       <div class="card">
-        <h2>Bulk upload to Cloudflare R2</h2>
-        <p class="hint">Set the R2 settings first (R2 storage tab). Pick a folder with one subfolder per title (videos, poster.jpg, backdrop.jpg, optional info.json). Video names like S01E02.mp4 become episodes. Or pick loose video files.</p>
+        <h2>Bulk upload to storage</h2>
+        <p class="hint">Set your storage settings first (Storage tab). Pick a folder with one subfolder per title (videos, poster.jpg, backdrop.jpg, optional info.json). Video names like S01E02.mp4 become episodes. Or pick loose video files. Files go to your first connected storage.</p>
         <div class="row wrap">
           <label class="btn ghost filebtn">Choose folder<input id="bulkFolderInput" type="file" webkitdirectory multiple hidden></label>
           <label class="btn ghost filebtn">Choose files<input id="bulkFilesInput" type="file" multiple accept="video/*,image/*,.mp4,.m3u8,.ts,.mpd,.jpg,.jpeg,.png,.webp" hidden></label>
@@ -201,8 +201,8 @@
       </div>
     </section>
 
-    <!-- R2 storage -->
-    <section id="tab-r2" class="tabpane" hidden>
+    <!-- Storage -->
+    <section id="tab-storage" class="tabpane" hidden>
       <div class="card narrow">
         <h2>Cloudflare R2 settings</h2>
         <p class="hint">Create a bucket in Cloudflare R2 with public access, then create an R2 API token with Object Read and Write access.</p>
@@ -221,6 +221,39 @@
         <p id="corsHelp" class="hint small" hidden>Changing bucket settings needs an R2 token with <strong>Admin Read &amp; Write</strong>. The saved token only needs <strong>Object Read &amp; Write</strong> to upload files. If you do not want to swap tokens, set the rule in Cloudflare: R2 &gt; atlas &gt; Settings &gt; CORS policy, allow GET, HEAD and PUT for all origins.</p>
         <p class="hint small">The secret is stored in Supabase and is never shown again.</p>
         <p id="r2Msg" class="msg"></p>
+      </div>
+
+      <div class="card narrow">
+        <h2>Backblaze B2 settings</h2>
+        <p class="hint">Create a bucket in Backblaze B2 with public access, then create an Application Key with read and write access to that bucket.</p>
+        <div class="grid2">
+          <label>S3 endpoint *<input id="b2Endpoint" placeholder="s3.us-west-004.backblazeb2.com"></label>
+          <label>Bucket name *<input id="b2Bucket" placeholder="atlas-media"></label>
+          <label>Public base URL *<input id="b2Base" placeholder="https://f000.backblazeb2.com/file/atlas-media"></label>
+          <label>Key ID *<input id="b2Key" placeholder="Application Key ID"></label>
+          <label>Application key<input id="b2Secret" type="password" placeholder="Application key"></label>
+        </div>
+        <div class="row wrap">
+          <button id="saveB2Btn" class="btn">Save B2 settings</button>
+        </div>
+        <p class="hint small">Browser uploads need a bucket CORS rule in the Backblaze B2 dashboard: allow GET, HEAD and PUT for all origins.</p>
+        <p class="hint small">The application key is stored in Supabase and is never shown again.</p>
+        <p id="b2Msg" class="msg"></p>
+      </div>
+
+      <div class="card narrow">
+        <h2>Cloudinary settings</h2>
+        <p class="hint">Find the cloud name, API key and API secret on the Cloudinary dashboard home page.</p>
+        <div class="grid2">
+          <label>Cloud name *<input id="clCloud" placeholder="my-cloud"></label>
+          <label>API key *<input id="clKey"></label>
+          <label>API secret<input id="clSecret" type="password" placeholder="API secret"></label>
+        </div>
+        <div class="row wrap">
+          <button id="saveClBtn" class="btn">Save Cloudinary settings</button>
+        </div>
+        <p class="hint small">The API secret is stored in Supabase and is never shown again.</p>
+        <p id="clMsg" class="msg"></p>
       </div>
     </section>
 

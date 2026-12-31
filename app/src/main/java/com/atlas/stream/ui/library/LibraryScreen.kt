@@ -30,9 +30,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -59,8 +63,11 @@ import com.atlas.stream.ui.components.CaptionText
 import com.atlas.stream.ui.components.EyebrowText
 import com.atlas.stream.ui.components.GlassIconButton
 import com.atlas.stream.ui.components.GlassPanel
+import com.atlas.stream.ui.components.GlassPillButton
 import com.atlas.stream.ui.components.GlassProgressBar
 import com.atlas.stream.ui.components.ObsidianBackground
+import com.atlas.stream.data.repository.DownloadEntry
+import com.atlas.stream.data.repository.DownloadState
 import com.atlas.stream.ui.components.RemoveBadge
 import com.atlas.stream.ui.components.glassBorder
 import com.atlas.stream.ui.rememberContainer
@@ -109,11 +116,21 @@ fun LibraryScreen(
                         iconSize = 20.dp,
                     )
                 }
+                if (state.profile != null) {
+                    Spacer(Modifier.height(12.dp))
+                    GlassPillButton(
+                        text = "${state.profile?.name.orEmpty()} · Switch profile",
+                        icon = Icons.Rounded.Person,
+                        onClick = viewModel::openProfilePicker,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    )
+                }
                 Spacer(Modifier.height(16.dp))
                 LibraryTabs(
                     selected = state.tab,
                     watchlistCount = state.watchlist.size,
                     historyCount = state.history.size,
+                    downloadsCount = state.downloads.count { it.state == DownloadState.DONE },
                     onSelect = viewModel::selectTab,
                 )
             }
@@ -145,6 +162,47 @@ fun LibraryScreen(
                                         entry = entry,
                                         onClick = { onItemClick(entry.itemId) },
                                         onRemove = { viewModel.removeFromWatchlist(entry.itemId) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    LibraryTab.DOWNLOADS -> {
+                        if (state.downloads.isEmpty()) {
+                            AtlasEmptyState(
+                                icon = Icons.Rounded.Download,
+                                title = "No downloads yet",
+                                message = "Tap Download on a movie or an episode to watch it without a network. Only MP4 sources can be saved.",
+                                modifier = Modifier.align(Alignment.TopCenter),
+                            )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 130.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                items(state.downloads, key = { it.key }) { entry ->
+                                    DownloadRow(
+                                        entry = entry,
+                                        onClick = {
+                                            if (entry.state == DownloadState.DONE) {
+                                                onPlay(
+                                                    PlaybackRequest(
+                                                        itemId = entry.meta.itemId,
+                                                        episodeId = entry.meta.episodeId,
+                                                        startPositionMs = 0L,
+                                                        sourceIndex = 0,
+                                                    ),
+                                                )
+                                            }
+                                        },
+                                        onCancel = { viewModel.cancelDownload(entry) },
+                                        onRetry = {
+                                            // Failed entries cannot retry without the catalog item; remove them.
+                                            viewModel.removeDownload(entry)
+                                        },
+                                        onRemove = { viewModel.removeDownload(entry) },
                                     )
                                 }
                             }
@@ -216,6 +274,7 @@ private fun LibraryTabs(
     selected: LibraryTab,
     watchlistCount: Int,
     historyCount: Int,
+    downloadsCount: Int,
     onSelect: (LibraryTab) -> Unit,
 ) {
     GlassPanel(
@@ -234,7 +293,11 @@ private fun LibraryTabs(
         ) {
             LibraryTab.entries.forEach { tab ->
                 val isSelected = selected == tab
-                val count = if (tab == LibraryTab.MY_LIST) watchlistCount else historyCount
+                val count = when (tab) {
+                    LibraryTab.MY_LIST -> watchlistCount
+                    LibraryTab.HISTORY -> historyCount
+                    LibraryTab.DOWNLOADS -> downloadsCount
+                }
                 val fill by animateColorAsState(
                     targetValue = if (isSelected) Champagne else Color.Transparent,
                     animationSpec = tween(240),
@@ -258,7 +321,7 @@ private fun LibraryTabs(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "${tab.label} · $count",
+                        text = if (tab == LibraryTab.DOWNLOADS) tab.label else "${tab.label} · $count",
                         color = foreground,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,

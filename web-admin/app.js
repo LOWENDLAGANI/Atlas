@@ -134,7 +134,7 @@
       p.hidden = p.id !== 'tab-' + name;
     });
     if (name === 'update') loadUpdateConfig();
-    if (name === 'r2') loadR2Config();
+    if (name === 'storage') loadStorageConfigs();
     if (name === 'url') loadR2Objects();
   }
 
@@ -679,7 +679,7 @@
     }
   }
 
-  // ---------- Cloudflare R2 bucket picker ----------
+  // ---------- Storage file picker (one list for all storage providers) ----------
   function fmtBytes(n) {
     n = Number(n) || 0;
     if (n >= 1073741824) return (n / 1073741824).toFixed(2) + ' GB';
@@ -701,14 +701,15 @@
 
   function loadR2Objects() {
     if (!adminPassword) return;
-    setMsg('r2ListMsg', 'Loading files from Cloudflare R2...', '');
+    setMsg('r2ListMsg', 'Loading files from storage...', '');
     uploadApi('list_objects', {}).then(function (data) {
       state.r2Objects = (data && data.objects) || [];
       state.r2Loaded = true;
-      setMsg('r2ListMsg', '', '');
+      var errs = (data && data.errors) || [];
+      setMsg('r2ListMsg', errs.length ? errs.join(' ') : '', errs.length ? 'err' : '');
       renderR2Objects();
     }).catch(function (e) {
-      setMsg('r2ListMsg', e.message || 'Could not list the bucket files.', 'err');
+      setMsg('r2ListMsg', e.message || 'Could not list the storage files.', 'err');
     });
   }
 
@@ -719,7 +720,7 @@
     var videos = state.r2Objects.filter(function (o) { return VIDEO_EXT.test(o.key); });
     videos.sort(function (a, b) { return String(b.lastModified || '').localeCompare(String(a.lastModified || '')); });
     if (!videos.length) {
-      host.innerHTML = '<p class="muted">No video files in the bucket yet. Upload a video to Cloudflare R2, then press Refresh list.</p>';
+      host.innerHTML = '<p class="muted">No video files in storage yet. Upload a video to your storage, then press Refresh list.</p>';
       return;
     }
     host.innerHTML = videos.map(function (o, idx) {
@@ -974,7 +975,7 @@
     });
   }
 
-  // ---------- R2 settings ----------
+  // ---------- Storage settings ----------
   function showCorsNeeded() {
     $('corsBtn').hidden = false;
     $('corsHelp').hidden = false;
@@ -990,7 +991,7 @@
     $('corsHelp').hidden = true;
     status.textContent = 'Checking browser upload permission...';
     status.className = 'hint small';
-    uploadApi('presign', { key: 'atlas-test/cors-check.txt' }).then(function (presign) {
+    uploadApi('presign', { key: 'atlas-test/cors-check.txt', provider: 'r2' }).then(function (presign) {
       return fetch(presign.uploadUrl, {
         method: 'OPTIONS',
         headers: {
@@ -1013,17 +1014,35 @@
     });
   }
 
-  function loadR2Config() {
+  function loadStorageConfigs() {
     setMsg('r2Msg', 'Loading...', '');
-    api('get_r2_config', {}).then(function (c) {
-      $('rAccount').value = c.accountId || '';
-      $('rBucket').value = c.bucket || '';
-      $('rBase').value = c.publicBaseUrl || '';
-      $('rKey').value = c.accessKeyId || '';
+    api('get_storage_configs', {}).then(function (c) {
+      var r2 = c.r2 || {};
+      $('rAccount').value = r2.accountId || '';
+      $('rBucket').value = r2.bucket || '';
+      $('rBase').value = r2.publicBaseUrl || '';
+      $('rKey').value = r2.accessKeyId || '';
       $('rSecret').value = '';
-      $('rSecret').placeholder = c.hasSecretAccessKey ? 'Saved. Leave blank to keep it.' : 'R2 API token secret';
+      $('rSecret').placeholder = r2.hasSecretAccessKey ? 'Saved. Leave blank to keep it.' : 'R2 API token secret';
+
+      var b2 = c.b2 || {};
+      $('b2Endpoint').value = b2.endpoint || '';
+      $('b2Bucket').value = b2.bucket || '';
+      $('b2Base').value = b2.publicBaseUrl || '';
+      $('b2Key').value = b2.keyId || '';
+      $('b2Secret').value = '';
+      $('b2Secret').placeholder = b2.hasApplicationKey ? 'Saved. Leave blank to keep it.' : 'Application key';
+
+      var cl = c.cloudinary || {};
+      $('clCloud').value = cl.cloudName || '';
+      $('clKey').value = cl.apiKey || '';
+      $('clSecret').value = '';
+      $('clSecret').placeholder = cl.hasApiSecret ? 'Saved. Leave blank to keep it.' : 'API secret';
+
       setMsg('r2Msg', '', '');
-      if (c.hasSecretAccessKey) checkR2Cors();
+      setMsg('b2Msg', '', '');
+      setMsg('clMsg', '', '');
+      if (r2.hasSecretAccessKey) checkR2Cors();
       else {
         $('corsBtn').hidden = true;
         $('corsHelp').hidden = true;
@@ -1033,29 +1052,68 @@
     }).catch(function (e) { setMsg('r2Msg', e.message, 'err'); });
   }
 
-  function bindR2() {
+  function saveStorageProvider(provider, payload, btnId, msgId, doneText) {
+    var btn = $(btnId);
+    btn.disabled = true;
+    api('save_storage_config', Object.assign({ provider: provider }, payload)).then(function () {
+      setMsg(msgId, doneText, 'ok');
+      toast(doneText);
+      return true;
+    }).catch(function (e) {
+      setMsg(msgId, e.message, 'err');
+      return false;
+    }).then(function (ok) { btn.disabled = false; return ok; });
+  }
+
+  function bindStorage() {
     $('saveR2Btn').addEventListener('click', function () {
       var accountId = val('rAccount'), bucket = val('rBucket'), base = val('rBase'), key = val('rKey'), secret = val('rSecret');
       if (!accountId || !bucket || !isHttpUrl(base) || !key) {
         setMsg('r2Msg', 'Account ID, bucket, public base URL and access key ID are required.', 'err');
         return;
       }
-      $('saveR2Btn').disabled = true;
-      api('save_r2_config', {
+      saveStorageProvider('r2', {
         accountId: accountId, bucket: bucket, publicBaseUrl: base,
         accessKeyId: key, secretAccessKey: secret
-      }).then(function () {
+      }, 'saveR2Btn', 'r2Msg', 'R2 settings saved.').then(function (saved) {
+        if (!saved) return;
         $('rSecret').value = '';
         $('rSecret').placeholder = 'Saved. Leave blank to keep it.';
-        setMsg('r2Msg', 'R2 settings saved.', 'ok');
-        toast('R2 settings saved');
         checkR2Cors();
-      }).catch(function (e) { setMsg('r2Msg', e.message, 'err'); })
-        .then(function () { $('saveR2Btn').disabled = false; });
+      });
+    });
+    $('saveB2Btn').addEventListener('click', function () {
+      var endpoint = val('b2Endpoint').replace(/^https?:\/\//i, ''), bucket = val('b2Bucket'), base = val('b2Base'), key = val('b2Key'), secret = val('b2Secret');
+      if (!endpoint || !bucket || !isHttpUrl(base) || !key) {
+        setMsg('b2Msg', 'S3 endpoint, bucket, public base URL and key ID are required.', 'err');
+        return;
+      }
+      saveStorageProvider('b2', {
+        endpoint: endpoint, bucket: bucket, publicBaseUrl: base,
+        keyId: key, applicationKey: secret
+      }, 'saveB2Btn', 'b2Msg', 'B2 settings saved.').then(function (saved) {
+        if (!saved) return;
+        $('b2Secret').value = '';
+        $('b2Secret').placeholder = 'Saved. Leave blank to keep it.';
+      });
+    });
+    $('saveClBtn').addEventListener('click', function () {
+      var cloudName = val('clCloud'), apiKey = val('clKey'), apiSecret = val('clSecret');
+      if (!cloudName || !apiKey) {
+        setMsg('clMsg', 'Cloud name and API key are required.', 'err');
+        return;
+      }
+      saveStorageProvider('cloudinary', {
+        cloudName: cloudName, apiKey: apiKey, apiSecret: apiSecret
+      }, 'saveClBtn', 'clMsg', 'Cloudinary settings saved.').then(function (saved) {
+        if (!saved) return;
+        $('clSecret').value = '';
+        $('clSecret').placeholder = 'Saved. Leave blank to keep it.';
+      });
     });
     $('corsBtn').addEventListener('click', function () {
       setMsg('r2Msg', 'Setting bucket CORS...', '');
-      uploadApi('setup_cors', {}).then(function () {
+      uploadApi('setup_cors', { provider: 'r2' }).then(function () {
         setMsg('r2Msg', 'Bucket CORS is set. Browser uploads can work now.', 'ok');
         checkR2Cors();
       }).catch(function (e) {
@@ -1275,24 +1333,29 @@
     (item.episodes || []).forEach(function (e) { (e.sources || []).forEach(function (s) { urls[s.url] = true; }); });
     return urls;
   }
-  function putFile(url, file, onProgress) {
+  function putFile(url, file, onProgress, extraFields) {
     return new Promise(function (resolve, reject) {
       var xhr = new XMLHttpRequest();
-      xhr.open('PUT', url);
-      xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+      xhr.open('POST', url);
       xhr.upload.onprogress = function (e) {
         if (e.lengthComputable && onProgress) onProgress(e.loaded, e.total);
       };
       xhr.onload = function () {
         if (xhr.status >= 200 && xhr.status < 300) resolve();
-        else reject(new Error('R2 upload failed (HTTP ' + xhr.status + ')'));
+        else reject(new Error('Upload failed (HTTP ' + xhr.status + ')'));
       };
-      xhr.onerror = function () { reject(new Error('R2 upload failed. Check the bucket CORS setting.')); };
-      xhr.send(file);
+      xhr.onerror = function () { reject(new Error('Upload failed. Check the storage CORS setting.')); };
+      var form = new FormData();
+      Object.keys(extraFields || {}).forEach(function (k) { form.append(k, extraFields[k]); });
+      form.append('file', file);
+      xhr.send(form);
     });
   }
   function uploadOne(file, key, onProgress) {
     return uploadApi('presign', { key: key }).then(function (presign) {
+      if (presign.method === 'POST') {
+        return putFile(presign.uploadUrl, file, onProgress, presign.fields).then(function () { return presign.publicUrl; });
+      }
       return putFile(presign.uploadUrl, file, onProgress).then(function () { return presign.publicUrl; });
     });
   }
@@ -1456,7 +1519,7 @@
     bindUrlForm();
     bindBulk();
     bindUpdate();
-    bindR2();
+    bindStorage();
     bindPassword();
 
     if (adminPassword) {

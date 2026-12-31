@@ -18,10 +18,21 @@ import retrofit2.http.POST
 import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
 
+/** Rows of `public.profiles`. Each account can have several viewer profiles. */
+@Serializable
+data class ProfileRow(
+    val id: String,
+    @SerialName("user_id") val userId: String,
+    val name: String = "",
+    val color: String = "champagne",
+    @SerialName("created_at") val createdAt: Long = 0L,
+)
+
 /** Rows of `public.watchlist`. Field names match the table columns. */
 @Serializable
 data class WatchlistRow(
     @SerialName("user_id") val userId: String,
+    @SerialName("profile_id") val profileId: String,
     @SerialName("item_id") val itemId: String,
     val title: String = "",
     val category: String = "",
@@ -45,6 +56,7 @@ data class WatchlistRow(
 @Serializable
 data class HistoryRow(
     @SerialName("user_id") val userId: String,
+    @SerialName("profile_id") val profileId: String,
     @SerialName("item_id") val itemId: String,
     @SerialName("episode_id") val episodeId: String = "",
     val title: String = "",
@@ -72,34 +84,59 @@ data class HistoryRow(
 }
 
 /**
- * Supabase PostgREST endpoints for the user library. The caller passes the user's
- * access token; the `apikey` header is added by an interceptor. RLS keeps every
+ * Supabase PostgREST endpoints for the user library and profiles. The caller passes the
+ * user's access token; the `apikey` header is added by an interceptor. RLS keeps every
  * user to their own rows.
  */
 interface LibraryApi {
+    // ---- Profiles ----
+
+    @GET("rest/v1/profiles?select=*&order=created_at.asc")
+    suspend fun profiles(@Header("Authorization") bearer: String): List<ProfileRow>
+
+    @POST("rest/v1/profiles")
+    @Headers("Prefer: resolution=merge-duplicates,return=minimal")
+    suspend fun upsertProfile(@Header("Authorization") bearer: String, @Body row: ProfileRow)
+
+    @DELETE("rest/v1/profiles")
+    suspend fun deleteProfile(
+        @Header("Authorization") bearer: String,
+        @Query("id") idFilter: String,
+    )
+
+    // ---- Library, scoped to one profile ----
+
     @GET("rest/v1/watchlist?select=*&order=added_at.desc")
-    suspend fun watchlist(@Header("Authorization") bearer: String): List<WatchlistRow>
+    suspend fun watchlist(
+        @Header("Authorization") bearer: String,
+        @Query("profile_id") profileFilter: String,
+    ): List<WatchlistRow>
 
     @GET("rest/v1/history?select=*&order=updated_at.desc&limit=100")
-    suspend fun history(@Header("Authorization") bearer: String): List<HistoryRow>
+    suspend fun history(
+        @Header("Authorization") bearer: String,
+        @Query("profile_id") profileFilter: String,
+    ): List<HistoryRow>
 
-    @POST("rest/v1/watchlist")
+    @POST("rest/v1/watchlist?on_conflict=user_id,profile_id,item_id")
     @Headers("Prefer: resolution=merge-duplicates,return=minimal")
     suspend fun upsertWatchlist(@Header("Authorization") bearer: String, @Body row: WatchlistRow)
 
     @DELETE("rest/v1/watchlist")
     suspend fun deleteWatchlist(
         @Header("Authorization") bearer: String,
+        @Query("profile_id") profileFilter: String,
         @Query("item_id") itemIdFilter: String,
     )
 
-    @POST("rest/v1/history?on_conflict=user_id,item_id,episode_id")
+    @POST("rest/v1/history?on_conflict=user_id,profile_id,item_id,episode_id")
     @Headers("Prefer: resolution=merge-duplicates,return=minimal")
     suspend fun upsertHistory(@Header("Authorization") bearer: String, @Body row: HistoryRow)
 
     @DELETE("rest/v1/history")
     suspend fun deleteHistory(
         @Header("Authorization") bearer: String,
+        @Query("profile_id") profileFilter: String,
         @Query("item_id") itemIdFilter: String,
         @Query("episode_id") episodeIdFilter: String,
     )
@@ -107,6 +144,7 @@ interface LibraryApi {
     @DELETE("rest/v1/history")
     suspend fun clearHistory(
         @Header("Authorization") bearer: String,
+        @Query("profile_id") profileFilter: String,
         @Query("updated_at") updatedAtFilter: String,
     )
 

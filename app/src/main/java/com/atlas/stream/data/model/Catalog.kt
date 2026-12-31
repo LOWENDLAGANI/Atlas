@@ -54,6 +54,9 @@ data class Episode(
     val number: Int = 1,
     val synopsis: String = "",
     val durationMinutes: Int? = null,
+    /** Start and end of the intro, in milliseconds. Null = no skip-intro button. */
+    val introStartMs: Long? = null,
+    val introEndMs: Long? = null,
     val thumbnailUrl: String? = null,
     val sources: List<StreamSource> = emptyList(),
 ) {
@@ -77,6 +80,11 @@ data class CatalogItem(
     val posterUrl: String? = null,
     val backdropUrl: String? = null,
     val featured: Boolean = false,
+    /** Optional trailer URL. Played from the details screen and the hero. */
+    val trailerUrl: String? = null,
+    /** Default intro range for every episode, in milliseconds. */
+    val introStartMs: Long? = null,
+    val introEndMs: Long? = null,
     /** Playable sources for movies and videos. */
     val sources: List<StreamSource> = emptyList(),
     /** Episodes for series and anime. */

@@ -10,7 +10,9 @@ import com.atlas.stream.data.remote.AdminClient
 import com.atlas.stream.data.remote.CatalogApi
 import com.atlas.stream.data.remote.LibraryApi
 import com.atlas.stream.data.repository.CatalogRepository
+import com.atlas.stream.data.repository.DownloadRepository
 import com.atlas.stream.data.repository.LibraryRepository
+import com.atlas.stream.data.repository.ProfileRepository
 import com.atlas.stream.data.update.UpdateApi
 import com.atlas.stream.data.update.UpdateRepository
 
@@ -51,11 +53,28 @@ class AppContainer(context: Context) {
         )
     }
 
-    val libraryRepository: LibraryRepository by lazy {
-        LibraryRepository(
-            api = LibraryApi.create(supabaseUrl, BuildConfig.SUPABASE_ANON_KEY),
+    private val libraryApi: LibraryApi by lazy {
+        LibraryApi.create(supabaseUrl, BuildConfig.SUPABASE_ANON_KEY)
+    }
+
+    val profileRepository: ProfileRepository by lazy {
+        ProfileRepository(
+            context = appContext,
+            api = libraryApi,
             authRepository = authRepository,
         )
+    }
+
+    val libraryRepository: LibraryRepository by lazy {
+        LibraryRepository(
+            api = libraryApi,
+            authRepository = authRepository,
+            profileRepository = profileRepository,
+        )
+    }
+
+    val downloadRepository: DownloadRepository by lazy {
+        DownloadRepository(appContext)
     }
 
     /** The admin function lives next to the catalog function on the same Supabase project. */

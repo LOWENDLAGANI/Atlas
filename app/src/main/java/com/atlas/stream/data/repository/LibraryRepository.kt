@@ -14,25 +14,30 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import retrofit2.HttpException
 
 /**
- * Watchlist and watch progress for the signed-in user.
+ * Watchlist and watch progress for the signed-in user, per viewer profile.
  *
  * Rows are stored in Supabase (`public.watchlist` / `public.history`), so the same
- * account sees the same list and progress on every device. The repository keeps an
- * in-memory copy that drives the UI and writes changes to the server.
+ * account and profile see the same list and progress on every device. The repository
+ * keeps an in-memory copy that drives the UI and writes changes to the server.
  */
 class LibraryRepository(
     private val api: LibraryApi,
     private val authRepository: AuthRepository,
+    private val profileRepository: ProfileRepository,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _watchlist = MutableStateFlow<List<WatchlistEntity>>(emptyList())
     private val _history = MutableStateFlow<List<HistoryEntity>>(emptyList())
     private val lastPushAt = mutableMapOf<String, Long>()
+    private val refreshMutex = Mutex()
 
     val watchlist: Flow<List<WatchlistEntity>> = _watchlist
     val history: Flow<List<HistoryEntity>> = _history
@@ -51,9 +56,11 @@ class LibraryRepository(
 
     init {
         scope.launch {
-            authRepository.session.collect { session ->
+            combine(authRepository.session, profileRepository.current) { session, profile ->
+                session to profile
+            }.collect { (session, profile) ->
                 lastPushAt.clear()
-                if (session == null) {
+                if (session == null || profile == null) {
                     _watchlist.value = emptyList()
                     _history.value = emptyList()
                 } else {
@@ -63,13 +70,24 @@ class LibraryRepository(
         }
     }
 
+    private fun profileId(): String? = profileRepository.current.value?.id
+
     suspend fun refresh() {
-        runCatching {
-            val watch = authed { token -> api.watchlist(token) }
-            _watchlist.value = watch.map { it.toEntity() }.sortedByDescending { it.addedAt }
-            val historyRows = authed { token -> api.history(token) }
-            _history.value = historyRows.map { it.toEntity() }.sortedByDescending { it.updatedAt }
-        }.onFailure { Log.w(TAG, "Library refresh failed", it) }
+        refreshMutex.withLock {
+            val profileId = profileId() ?: run {
+                _watchlist.value = emptyList()
+                _history.value = emptyList()
+                return
+            }
+            runCatching {
+                val watch = authed { token -> api.watchlist(token, "eq.$profileId") }
+                if (profileId() != profileId) return
+                _watchlist.value = watch.map { it.toEntity() }.sortedByDescending { it.addedAt }
+                val historyRows = authed { token -> api.history(token, "eq.$profileId") }
+                if (profileId() != profileId) return
+                _history.value = historyRows.map { it.toEntity() }.sortedByDescending { it.updatedAt }
+            }.onFailure { Log.w(TAG, "Library refresh failed", it) }
+        }
     }
 
     /** Returns true when the item was added, false when it was removed. */
@@ -80,6 +98,7 @@ class LibraryRepository(
             return false
         }
         val session = authRepository.session.value ?: return false
+        val profileId = profileId() ?: return false
         val entity = WatchlistEntity(
             itemId = item.id,
             title = item.title,
@@ -97,6 +116,7 @@ class LibraryRepository(
                     token,
                     WatchlistRow(
                         userId = session.userId,
+                        profileId = profileId,
                         itemId = entity.itemId,
                         title = entity.title,
                         category = entity.category,
@@ -112,15 +132,17 @@ class LibraryRepository(
     }
 
     suspend fun removeFromWatchlist(itemId: String) {
+        val profileId = profileId() ?: return
         _watchlist.value = _watchlist.value.filterNot { it.itemId == itemId }
         runCatching {
-            authed { token -> api.deleteWatchlist(token, "eq.$itemId") }
+            authed { token -> api.deleteWatchlist(token, "eq.$profileId", "eq.$itemId") }
         }.onFailure { Log.w(TAG, "Watchlist remove failed", it) }
     }
 
     suspend fun saveProgress(media: PlayableMedia, positionMs: Long, durationMs: Long) {
         if (durationMs <= 0L) return
         val session = authRepository.session.value ?: return
+        val profileId = profileId() ?: return
         val episodeId = media.episode?.id
         val clamped = positionMs.coerceIn(0L, durationMs)
         val now = System.currentTimeMillis()
@@ -154,6 +176,7 @@ class LibraryRepository(
                     token,
                     HistoryRow(
                         userId = session.userId,
+                        profileId = profileId,
                         itemId = entity.itemId,
                         episodeId = entity.episodeId.orEmpty(),
                         title = entity.title,
@@ -171,20 +194,22 @@ class LibraryRepository(
     }
 
     suspend fun removeHistory(key: String) {
+        val profileId = profileId() ?: return
         _history.value = _history.value.filterNot { it.key == key }
         val (itemId, episodeId) = splitKey(key)
         runCatching {
             authed { token ->
-                api.deleteHistory(token, "eq.$itemId", "eq.${episodeId.orEmpty()}")
+                api.deleteHistory(token, "eq.$profileId", "eq.$itemId", "eq.${episodeId.orEmpty()}")
             }
         }.onFailure { Log.w(TAG, "History remove failed", it) }
     }
 
     suspend fun clearHistory() {
+        val profileId = profileId() ?: return
         _history.value = emptyList()
         lastPushAt.clear()
         runCatching {
-            authed { token -> api.clearHistory(token, "gte.0") }
+            authed { token -> api.clearHistory(token, "eq.$profileId", "gte.0") }
         }.onFailure { Log.w(TAG, "History clear failed", it) }
     }
 

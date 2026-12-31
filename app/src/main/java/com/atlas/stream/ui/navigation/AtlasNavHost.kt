@@ -2,9 +2,12 @@ package com.atlas.stream.ui.navigation
 
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -33,6 +36,7 @@ import com.atlas.stream.ui.library.LibraryScreen
 import com.atlas.stream.ui.player.PlayerScreen
 import com.atlas.stream.ui.search.SearchScreen
 import com.atlas.stream.ui.theme.Obsidian
+import com.atlas.stream.ui.trailer.TrailerScreen
 
 object Routes {
     const val HOME = "home"
@@ -42,8 +46,11 @@ object Routes {
     const val ADMIN = "admin"
     const val DETAILS = "details/{itemId}"
     const val PLAYER = "player?itemId={itemId}&episodeId={episodeId}&position={position}&source={source}"
+    const val TRAILER = "trailer?url={url}"
 
     fun details(itemId: String): String = "details/${Uri.encode(itemId)}"
+
+    fun trailer(url: String): String = "trailer?url=${Uri.encode(url)}"
 
     fun player(request: PlaybackRequest): String {
         val episode = request.episodeId?.let(Uri::encode) ?: ""
@@ -67,12 +74,25 @@ fun AtlasNavHost() {
         NavHost(
             navController = navController,
             startDestination = Routes.HOME,
+            enterTransition = {
+                fadeIn(tween(260)) + slideInHorizontally(tween(300)) { it / 14 }
+            },
+            exitTransition = {
+                fadeOut(tween(200))
+            },
+            popEnterTransition = {
+                fadeIn(tween(240))
+            },
+            popExitTransition = {
+                fadeOut(tween(200)) + slideOutHorizontally(tween(240)) { it / 14 }
+            },
         ) {
             composable(Routes.HOME) {
                 HomeScreen(
                     onItemClick = { itemId -> navController.navigate(Routes.details(itemId)) },
                     onPlay = { request -> navController.navigate(Routes.player(request)) },
                     onOpenSearch = { navController.navigateToTab(AtlasTab.SEARCH) },
+                    onTrailer = { url -> navController.navigate(Routes.trailer(url)) },
                 )
             }
 
@@ -118,6 +138,19 @@ fun AtlasNavHost() {
                     itemId = itemId,
                     onBack = { navController.popBackStack() },
                     onPlay = { request -> navController.navigate(Routes.player(request)) },
+                    onItemClick = { id -> navController.navigate(Routes.details(id)) },
+                    onTrailer = { url -> navController.navigate(Routes.trailer(url)) },
+                )
+            }
+
+            composable(
+                route = Routes.TRAILER,
+                arguments = listOf(navArgument("url") { type = NavType.StringType }),
+            ) { entry ->
+                val url = entry.arguments?.getString("url").orEmpty()
+                TrailerScreen(
+                    url = url,
+                    onBack = { navController.popBackStack() },
                 )
             }
 

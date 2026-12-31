@@ -44,6 +44,8 @@ data class AdminEpisodeRow(
     val number: Int = 1,
     val synopsis: String = "",
     val durationMinutes: Int? = null,
+    val introStartMs: Long? = null,
+    val introEndMs: Long? = null,
     val thumbnailUrl: String? = null,
     val sources: List<AdminSourceRow> = emptyList(),
 )
@@ -62,6 +64,9 @@ data class AdminItemRow(
     val posterUrl: String? = null,
     val backdropUrl: String? = null,
     val featured: Boolean = false,
+    val trailerUrl: String? = null,
+    val introStartMs: Long? = null,
+    val introEndMs: Long? = null,
     val sortOrder: Int = 0,
     val sources: List<AdminSourceRow> = emptyList(),
     val episodes: List<AdminEpisodeRow> = emptyList(),

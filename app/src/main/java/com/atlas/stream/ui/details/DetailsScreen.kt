@@ -15,14 +15,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,9 +60,13 @@ import com.atlas.stream.ui.components.GlassIconButton
 import com.atlas.stream.ui.components.GlassPanel
 import com.atlas.stream.ui.components.GlassPillButton
 import com.atlas.stream.ui.components.GlassProgressBar
+import com.atlas.stream.ui.components.PosterCard
 import com.atlas.stream.ui.components.PrimaryPillButton
+import com.atlas.stream.ui.components.Reveal
 import com.atlas.stream.ui.components.SectionHeader
 import com.atlas.stream.ui.components.glassBorder
+import com.atlas.stream.data.repository.DownloadEntry
+import com.atlas.stream.data.repository.DownloadState
 import com.atlas.stream.ui.rememberContainer
 import com.atlas.stream.ui.theme.Champagne
 import com.atlas.stream.ui.theme.ChampagneSoft
@@ -69,6 +80,8 @@ fun DetailsScreen(
     itemId: String,
     onBack: () -> Unit,
     onPlay: (PlaybackRequest) -> Unit,
+    onItemClick: (String) -> Unit = {},
+    onTrailer: (String) -> Unit = {},
 ) {
     val container = rememberContainer()
     val viewModel: DetailsViewModel = viewModel(factory = AtlasViewModels.details(container, itemId))
@@ -103,6 +116,11 @@ fun DetailsScreen(
                 item = state.item ?: return@Box,
                 onPlay = onPlay,
                 onToggleWatchlist = viewModel::toggleWatchlist,
+                onItemClick = onItemClick,
+                onTrailer = onTrailer,
+                onDownload = viewModel::download,
+                onCancelDownload = viewModel::cancelDownload,
+                onRemoveDownload = viewModel::removeDownload,
             )
         }
 
@@ -125,6 +143,11 @@ private fun DetailsContent(
     item: CatalogItem,
     onPlay: (PlaybackRequest) -> Unit,
     onToggleWatchlist: () -> Unit,
+    onItemClick: (String) -> Unit,
+    onTrailer: (String) -> Unit,
+    onDownload: (Episode?) -> Unit,
+    onCancelDownload: (Episode?) -> Unit,
+    onRemoveDownload: (Episode?) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -228,29 +251,82 @@ private fun DetailsContent(
         }
 
         item(key = "actions") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 18.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val request = state.playRequest
-                PrimaryPillButton(
-                    text = state.playLabel,
-                    icon = Icons.Rounded.PlayArrow,
-                    onClick = { request?.let(onPlay) },
-                    enabled = request != null,
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(vertical = 15.dp),
-                )
-                GlassPillButton(
-                    text = if (state.inWatchlist) "Saved" else "My List",
-                    icon = if (state.inWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkAdd,
-                    onClick = onToggleWatchlist,
-                    selected = state.inWatchlist,
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 15.dp),
-                )
+            Reveal {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, top = 18.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val request = state.playRequest
+                        PrimaryPillButton(
+                            text = state.playLabel,
+                            icon = Icons.Rounded.PlayArrow,
+                            onClick = { request?.let(onPlay) },
+                            enabled = request != null,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(vertical = 15.dp),
+                        )
+                        GlassPillButton(
+                            text = if (state.inWatchlist) "Saved" else "My List",
+                            icon = if (state.inWatchlist) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkAdd,
+                            onClick = onToggleWatchlist,
+                            selected = state.inWatchlist,
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 15.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (!item.isEpisodic) {
+                            val download = state.downloadFor(null)
+                            GlassPillButton(
+                                text = when (download?.state) {
+                                    DownloadState.DONE -> "Saved offline"
+                                    DownloadState.DOWNLOADING, DownloadState.QUEUED -> "Downloading ${(download.progress * 100).toInt()}%"
+                                    DownloadState.FAILED -> "Retry download"
+                                    null -> "Download"
+                                },
+                                icon = when (download?.state) {
+                                    DownloadState.DONE -> Icons.Rounded.DownloadDone
+                                    DownloadState.DOWNLOADING, DownloadState.QUEUED -> Icons.Rounded.Downloading
+                                    else -> Icons.Rounded.Download
+                                },
+                                onClick = {
+                                    when (download?.state) {
+                                        DownloadState.DONE -> onRemoveDownload(null)
+                                        DownloadState.DOWNLOADING, DownloadState.QUEUED -> onCancelDownload(null)
+                                        else -> onDownload(null)
+                                    }
+                                },
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 13.dp),
+                            )
+                        }
+                        if (!item.trailerUrl.isNullOrBlank()) {
+                            GlassPillButton(
+                                text = "Trailer",
+                                icon = Icons.Rounded.SlowMotionVideo,
+                                onClick = { item.trailerUrl?.let(onTrailer) },
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 13.dp),
+                            )
+                        }
+                    }
+                    state.downloadFor(null)?.takeIf { it.state == DownloadState.FAILED && it.error != null }?.let { failed ->
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = failed.error ?: "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                        )
+                    }
+                }
             }
         }
 
@@ -293,9 +369,44 @@ private fun DetailsContent(
                     progress = state.progressForEpisode(episode),
                     enabled = episode.sources.isNotEmpty(),
                     highlight = state.activeResume?.episodeId == episode.id,
+                    download = state.downloadFor(episode),
+                    onDownload = {
+                        val entry = state.downloadFor(episode)?.state
+                        when (entry) {
+                            DownloadState.DONE -> onRemoveDownload(episode)
+                            DownloadState.DOWNLOADING, DownloadState.QUEUED -> onCancelDownload(episode)
+                            else -> onDownload(episode)
+                        }
+                    },
                     onClick = { onPlay(state.requestForEpisode(episode)) },
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
                 )
+            }
+        }
+
+        if (state.similar.isNotEmpty()) {
+            item(key = "similar-header") {
+                SectionHeader(
+                    title = "More like this",
+                    eyebrow = "Because you picked ${item.title}",
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 30.dp, bottom = 14.dp),
+                )
+            }
+            item(key = "similar-row") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    itemsIndexed(state.similar, key = { _, similar -> "similar-${similar.id}" }) { index, similar ->
+                        Reveal(delayMillis = index.coerceAtMost(6) * 45) {
+                            PosterCard(
+                                item = similar,
+                                onClick = { onItemClick(similar.id) },
+                                modifier = Modifier.width(136.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -323,6 +434,8 @@ private fun EpisodeCard(
     progress: Float,
     enabled: Boolean,
     highlight: Boolean,
+    download: DownloadEntry?,
+    onDownload: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -430,6 +543,30 @@ private fun EpisodeCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                download?.takeIf { it.state == DownloadState.DOWNLOADING || it.state == DownloadState.QUEUED }?.let { entry ->
+                    Spacer(Modifier.height(6.dp))
+                    GlassProgressBar(progress = entry.progress, modifier = Modifier.fillMaxWidth())
+                }
+            }
+            if (enabled) {
+                Spacer(Modifier.width(8.dp))
+                GlassIconButton(
+                    icon = when (download?.state) {
+                        DownloadState.DONE -> Icons.Rounded.DownloadDone
+                        DownloadState.DOWNLOADING, DownloadState.QUEUED -> Icons.Rounded.Close
+                        else -> Icons.Rounded.Download
+                    },
+                    contentDescription = when (download?.state) {
+                        DownloadState.DONE -> "Remove download"
+                        DownloadState.DOWNLOADING, DownloadState.QUEUED -> "Cancel download"
+                        else -> "Download episode"
+                    },
+                    onClick = onDownload,
+                    size = 38.dp,
+                    iconSize = 18.dp,
+                    fillAlpha = 0.45f,
+                    tint = if (download?.state == DownloadState.DONE) Champagne else Ivory,
+                )
             }
         }
     }

@@ -2,7 +2,9 @@ package com.atlas.stream.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -28,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +68,7 @@ fun HeroCarousel(
     onPlay: (CatalogItem) -> Unit,
     onDetails: (CatalogItem) -> Unit,
     modifier: Modifier = Modifier,
+    onTrailer: (CatalogItem) -> Unit = {},
 ) {
     if (items.isEmpty()) return
 
@@ -92,8 +97,10 @@ fun HeroCarousel(
             val item = items[page]
             HeroPage(
                 item = item,
+                active = page == pagerState.currentPage,
                 onPlay = { onPlay(item) },
                 onDetails = { onDetails(item) },
+                onTrailer = { onTrailer(item) },
             )
         }
 
@@ -175,15 +182,28 @@ fun HeroCarousel(
 @Composable
 private fun HeroPage(
     item: CatalogItem,
+    active: Boolean,
     onPlay: () -> Unit,
     onDetails: () -> Unit,
+    onTrailer: () -> Unit,
 ) {
+    // Slow Ken Burns zoom on the active hero page.
+    val zoom by animateFloatAsState(
+        targetValue = if (active) 1.08f else 1f,
+        animationSpec = tween(durationMillis = 7000, easing = LinearEasing),
+        label = "heroZoom",
+    )
     Box(modifier = Modifier.fillMaxSize()) {
         Artwork(
             model = item.heroImage,
             contentDescription = item.title,
             fallbackTitle = item.title,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = zoom
+                    scaleY = zoom
+                },
             contentScale = ContentScale.Crop,
         )
 
@@ -256,6 +276,14 @@ private fun HeroPage(
                     icon = Icons.Rounded.Info,
                     onClick = onDetails,
                 )
+                if (!item.trailerUrl.isNullOrBlank()) {
+                    GlassPillButton(
+                        text = "Trailer",
+                        icon = Icons.Rounded.SlowMotionVideo,
+                        onClick = onTrailer,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                }
             }
         }
     }

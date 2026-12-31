@@ -15,17 +15,21 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import com.atlas.stream.data.model.Catalog
+import com.atlas.stream.data.model.Episode
 import com.atlas.stream.data.model.PlayableMedia
 import com.atlas.stream.data.model.PlaybackRequest
 import com.atlas.stream.data.model.ResolvedStream
 import com.atlas.stream.data.model.StreamFormat
 import com.atlas.stream.data.repository.CatalogRepository
+import com.atlas.stream.data.repository.DownloadRepository
 import com.atlas.stream.data.repository.LibraryRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -36,6 +40,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.io.File
 import java.util.Locale
 
 data class VideoQuality(val height: Int) {
@@ -54,6 +59,14 @@ data class TextTrackOption(
     val trackIndex: Int,
     val id: String,
     val label: String,
+)
+
+/** The episode that plays after the current one. */
+data class UpNextInfo(
+    val episodeId: String,
+    val code: String,
+    val title: String,
+    val thumbnailUrl: String?,
 )
 
 data class PlayerUiState(
@@ -78,31 +91,64 @@ data class PlayerUiState(
     val sources: List<ResolvedStream> = emptyList(),
     val selectedSourceIndex: Int = 0,
     val ended: Boolean = false,
+    /** Next episode, when the title is episodic and a next episode exists. */
+    val upNext: UpNextInfo? = null,
+    /** True when the next-episode card should show (end of the episode / credits). */
+    val upNextWindow: Boolean = false,
+    /** True while the player is inside the saved intro range. */
+    val showSkipIntro: Boolean = false,
+    /** Where "Skip intro" jumps to, in milliseconds. */
+    val introEndMs: Long? = null,
 )
 
 /**
  * Owns one ExoPlayer for one playback target.
- * Watches the player, exposes UI state, and saves progress to Room every ~2 seconds,
+ * Watches the player, exposes UI state, and saves progress to Supabase every ~2 seconds,
  * on pause, on end, on background and when the screen is closed.
+ * Also handles skip-intro, next-episode auto-play and offline files.
  */
 @OptIn(UnstableApi::class)
 class PlayerViewModel(
     private val appContext: Context,
     private val catalogRepository: CatalogRepository,
     private val libraryRepository: LibraryRepository,
+    private val downloadRepository: DownloadRepository,
     private val request: PlaybackRequest,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(PlayerUiState())
     val ui: StateFlow<PlayerUiState> = _ui.asStateFlow()
 
+    // Netflix-like startup: a small start buffer and a large steady-state buffer.
     val player: ExoPlayer = ExoPlayer.Builder(appContext)
         .setTrackSelector(DefaultTrackSelector(appContext))
+        .setLoadControl(
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(
+                    /* minBufferMs = */ 2_000,
+                    /* maxBufferMs = */ 15_000,
+                    /* bufferForPlaybackMs = */ 500,
+                    /* bufferForPlaybackAfterRebufferMs = */ 1_000,
+                )
+                .build(),
+        )
         .build()
 
+    private var catalog: Catalog? = null
     private var media: PlayableMedia? = null
     private var currentSourceIndex: Int = request.sourceIndex
     private var pollTicks: Int = 0
+    private var activeStream: ResolvedStream? = null
+    private var formatCandidates: List<StreamFormat> = emptyList()
+    private var candidateIndex: Int = 0
+    private var attemptStartMs: Long = 0L
+    /** True only after the player is ready with the current source. Blocks stale saves. */
+    private var sourceReady: Boolean = false
+    /** True while the current source is a finished offline file. */
+    private var usingLocalFile: Boolean = false
+    private var lastPlayNextAt: Long = 0L
+    /** Stream URL -> format that played OK in this session. */
+    private val workingFormats = mutableMapOf<String, StreamFormat>()
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -114,6 +160,10 @@ class PlayerViewModel(
             when (playbackState) {
                 Player.STATE_BUFFERING -> _ui.update { it.copy(isBuffering = true) }
                 Player.STATE_READY -> {
+                    sourceReady = true
+                    activeStream?.let { stream ->
+                        formatCandidates.getOrNull(candidateIndex)?.let { workingFormats[stream.url] = it }
+                    }
                     _ui.update {
                         it.copy(
                             isBuffering = false,
@@ -125,7 +175,7 @@ class PlayerViewModel(
                     refreshTracks()
                 }
                 Player.STATE_ENDED -> {
-                    _ui.update { it.copy(isBuffering = false, isPlaying = false, ended = true) }
+                    _ui.update { it.copy(isBuffering = false, isPlaying = false, ended = true, upNextWindow = it.upNext != null) }
                     persistProgress(finished = true)
                 }
                 Player.STATE_IDLE -> _ui.update { it.copy(isBuffering = false) }
@@ -138,6 +188,28 @@ class PlayerViewModel(
 
         override fun onPlayerError(error: PlaybackException) {
             Log.w(TAG, "Playback error", error)
+            val stream = activeStream
+            val playable = media
+            // An offline file that fails to play falls back to the remote link.
+            if (usingLocalFile && playable != null) {
+                Log.w(TAG, "Offline file failed, use the remote stream")
+                val resumeAt = player.currentPosition.takeIf { it > 0L } ?: attemptStartMs
+                startPlayback(playable, currentSourceIndex, resumeAt, forceRemote = true)
+                return
+            }
+            if (error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED &&
+                stream != null && candidateIndex + 1 < formatCandidates.size
+            ) {
+                candidateIndex++
+                val next = formatCandidates[candidateIndex]
+                Log.w(TAG, "Container not supported, retry stream as $next")
+                sourceReady = false
+                _ui.update { it.copy(isBuffering = true, error = null) }
+                player.setMediaSource(buildMediaSource(appContext, stream, next), attemptStartMs)
+                player.prepare()
+                player.playWhenReady = true
+                return
+            }
             _ui.update { it.copy(isBuffering = false, isPlaying = false, error = describeError(error)) }
         }
     }
@@ -148,11 +220,14 @@ class PlayerViewModel(
         viewModelScope.launch {
             while (isActive) {
                 val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
-                _ui.update {
-                    it.copy(
-                        positionMs = player.currentPosition.coerceAtLeast(0L),
-                        durationMs = if (duration > 0L) duration else it.durationMs,
+                val position = player.currentPosition.coerceAtLeast(0L)
+                _ui.update { current ->
+                    current.copy(
+                        positionMs = position,
+                        durationMs = if (duration > 0L) duration else current.durationMs,
                         bufferedMs = player.bufferedPosition.coerceAtLeast(0L),
+                        showSkipIntro = shouldShowSkipIntro(position),
+                        upNextWindow = shouldShowUpNext(position, current.durationMs, current.ended),
                     )
                 }
                 if (player.isPlaying) {
@@ -169,12 +244,13 @@ class PlayerViewModel(
 
     private suspend fun load() {
         _ui.update { it.copy(loading = true, error = null) }
-        val catalog = catalogRepository.catalog().getOrElse { throwable ->
+        val loadedCatalog = catalogRepository.catalog().getOrElse { throwable ->
             Log.w(TAG, "Catalog load failed", throwable)
             _ui.update { it.copy(loading = false, error = "The catalog could not be loaded. Check your connection and try again.") }
             return
         }
-        val playable = catalogRepository.resolvePlayable(catalog, request.itemId, request.episodeId)
+        catalog = loadedCatalog
+        val playable = catalogRepository.resolvePlayable(loadedCatalog, request.itemId, request.episodeId)
         if (playable == null) {
             _ui.update { it.copy(loading = false, error = "This title is not available right now.") }
             return
@@ -188,7 +264,12 @@ class PlayerViewModel(
         )
     }
 
-    private fun startPlayback(playable: PlayableMedia, sourceIndex: Int, startPositionMs: Long) {
+    private fun startPlayback(
+        playable: PlayableMedia,
+        sourceIndex: Int,
+        startPositionMs: Long,
+        forceRemote: Boolean = false,
+    ) {
         val stream = playable.streams.getOrNull(sourceIndex)
         if (stream == null) {
             _ui.update { it.copy(loading = false, isBuffering = false, error = "No playable stream is configured for this title.") }
@@ -196,6 +277,24 @@ class PlayerViewModel(
         }
         currentSourceIndex = sourceIndex
         pollTicks = 0
+        sourceReady = false
+
+        // Play a finished offline download instead of the remote link.
+        val localPath = if (forceRemote) null else downloadRepository.localPath(playable.item.id, playable.episode?.id)
+        usingLocalFile = localPath != null
+        val effectiveStream = if (localPath != null) {
+            stream.copy(url = Uri.fromFile(File(localPath)).toString(), format = StreamFormat.MP4)
+        } else {
+            stream
+        }
+        activeStream = effectiveStream
+        val preferredFormat = workingFormats[effectiveStream.url] ?: effectiveStream.format
+        formatCandidates = buildList {
+            add(preferredFormat)
+            listOf(StreamFormat.HLS, StreamFormat.DASH, StreamFormat.MP4).forEach { if (it != preferredFormat) add(it) }
+        }
+        candidateIndex = 0
+        attemptStartMs = startPositionMs.coerceAtLeast(0L)
 
         // New source: back to Auto quality, same speed.
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -203,6 +302,16 @@ class PlayerViewModel(
             .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
             .setMaxVideoBitrate(Int.MAX_VALUE)
             .build()
+
+        val next = nextEpisode(playable)?.let { episode ->
+            UpNextInfo(
+                episodeId = episode.id,
+                code = episode.code,
+                title = episode.title,
+                thumbnailUrl = episode.thumbnailUrl,
+            )
+        }
+        val intro = introRange(playable)
 
         _ui.update {
             it.copy(
@@ -223,22 +332,90 @@ class PlayerViewModel(
                 positionMs = startPositionMs.coerceAtLeast(0L),
                 durationMs = 0L,
                 bufferedMs = 0L,
+                upNext = next,
+                upNextWindow = false,
+                showSkipIntro = false,
+                introEndMs = intro?.second,
             )
         }
 
-        player.setMediaSource(buildMediaSource(appContext, stream), startPositionMs.coerceAtLeast(0L))
+        player.setMediaSource(buildMediaSource(appContext, effectiveStream, preferredFormat), attemptStartMs)
         player.prepare()
         player.playWhenReady = true
     }
 
-    private fun buildMediaSource(context: Context, stream: ResolvedStream): MediaSource {
+    private fun buildMediaSource(context: Context, stream: ResolvedStream, format: StreamFormat): MediaSource {
         val mediaItem = MediaItem.fromUri(Uri.parse(stream.url))
         val dataSourceFactory = DefaultDataSource.Factory(context)
-        return when (stream.format) {
+        return when (format) {
             StreamFormat.HLS -> HlsMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
             StreamFormat.DASH -> DashMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
             StreamFormat.MP4, StreamFormat.AUTO -> ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
         }
+    }
+
+    // ---- Netflix-style helpers ----
+
+    private fun nextEpisode(playable: PlayableMedia): Episode? {
+        val episodes = playable.item.episodesSorted
+        val index = episodes.indexOfFirst { it.id == playable.episode?.id }
+        if (index < 0) return null
+        return episodes.drop(index + 1).firstOrNull { it.sources.isNotEmpty() }
+    }
+
+    /** Intro range (start, end) from the episode, or from the title when the episode has none. */
+    private fun introRange(playable: PlayableMedia): Pair<Long, Long>? {
+        val episode = playable.episode
+        val episodeRange = episode?.let { ep ->
+            val start = ep.introStartMs
+            val end = ep.introEndMs
+            if (start != null && end != null) start to end else null
+        }
+        val range = episodeRange ?: run {
+            val start = playable.item.introStartMs
+            val end = playable.item.introEndMs
+            if (start != null && end != null) start to end else null
+        } ?: return null
+        val (start, end) = range
+        return if (start >= 0L && end > start + 2_000L) start to end else null
+    }
+
+    private fun shouldShowSkipIntro(position: Long): Boolean {
+        val playable = media ?: return false
+        val (start, end) = introRange(playable) ?: return false
+        return position in start..(end - 1_500L)
+    }
+
+    private fun shouldShowUpNext(position: Long, duration: Long, ended: Boolean): Boolean {
+        val current = media ?: return false
+        if (current.episode == null || _ui.value.upNext == null) return false
+        if (ended) return true
+        if (duration <= 0L) return false
+        // Show the next-episode card during the last minute of the episode.
+        return position >= (duration * 0.65).toLong() && duration - position <= 60_000L
+    }
+
+    /** Jump to the end of the intro. */
+    fun skipIntro() {
+        val end = _ui.value.introEndMs ?: return
+        player.seekTo(end)
+        _ui.update { it.copy(positionMs = end, showSkipIntro = false) }
+    }
+
+    /** Start the next episode of an episodic title. */
+    fun playNext() {
+        val current = media ?: return
+        if (current.episode == null) return
+        val loadedCatalog = catalog ?: return
+        val next = nextEpisode(current) ?: return
+        // Guard against a double tap and the countdown firing at the same moment.
+        val now = System.currentTimeMillis()
+        if (now - lastPlayNextAt < 800L) return
+        lastPlayNextAt = now
+        persistProgress(finished = true)
+        val resolved = catalogRepository.resolvePlayable(loadedCatalog, current.item.id, next.id) ?: return
+        media = resolved
+        startPlayback(resolved, 0, 0L)
     }
 
     // ---- Controls ----
@@ -250,6 +427,7 @@ class PlayerViewModel(
             state.ended -> {
                 player.seekTo(0L)
                 player.play()
+                _ui.update { it.copy(ended = false, upNextWindow = false) }
             }
             player.isPlaying -> player.pause()
             else -> player.play()
@@ -337,6 +515,9 @@ class PlayerViewModel(
     }
 
     private fun persistProgress(finished: Boolean = false) {
+        // Do not save when the player still holds the previous source (for example
+        // right after switching episode); that would write a wrong resume point.
+        if (!sourceReady && !finished) return
         val playable = media ?: return
         val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: return
         val position = if (finished) duration else player.currentPosition.coerceIn(0L, duration)
@@ -407,12 +588,15 @@ class PlayerViewModel(
         PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
         PlaybackException.ERROR_CODE_DECODING_FAILED,
         -> "This device cannot decode the video stream."
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+        PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
+        -> "The stream is not a playable video file, or the source format does not match the link. Check the source link and try again."
         else -> "This stream could not be played (${error.errorCodeName})."
     }
 
     override fun onCleared() {
         val playable = media
-        val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+        val duration = if (sourceReady) player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L else 0L
         val position = player.currentPosition.coerceAtLeast(0L)
         if (playable != null && duration > 0L && position >= 1500L) {
             // viewModelScope is cancelled now, so save the final position synchronously.
