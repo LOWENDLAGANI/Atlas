@@ -17,6 +17,16 @@ data class PlaybackRequest(
     val episodeId: String? = null,
     val startPositionMs: Long = 0L,
     val sourceIndex: Int = 0,
+    /** Direct media URL that does not come from the catalog (device file or YouTube stream). */
+    val externalUrl: String? = null,
+    /** Optional separate audio stream, merged with [externalUrl] (YouTube high quality). */
+    val externalAudioUrl: String? = null,
+    /** Shown as the player title for external media. */
+    val externalTitle: String? = null,
+    /** Shown as the player subtitle for external media. */
+    val externalSubtitle: String? = null,
+    /** User agent sent when loading the external stream. */
+    val externalUserAgent: String? = null,
 )
 
 /** A fully resolved playback target. */

@@ -12,9 +12,12 @@ import com.atlas.stream.data.remote.LibraryApi
 import com.atlas.stream.data.repository.CatalogRepository
 import com.atlas.stream.data.repository.DownloadRepository
 import com.atlas.stream.data.repository.LibraryRepository
+import com.atlas.stream.data.repository.LocalMediaRepository
 import com.atlas.stream.data.repository.ProfileRepository
 import com.atlas.stream.data.update.UpdateApi
 import com.atlas.stream.data.update.UpdateRepository
+import com.atlas.stream.data.youtube.YouTubeAuthRepository
+import com.atlas.stream.data.youtube.YouTubeRepository
 
 class AtlasApp : Application() {
     lateinit var container: AppContainer
@@ -75,6 +78,18 @@ class AppContainer(context: Context) {
 
     val downloadRepository: DownloadRepository by lazy {
         DownloadRepository(appContext)
+    }
+
+    val localMediaRepository: LocalMediaRepository by lazy {
+        LocalMediaRepository(appContext)
+    }
+
+    val youTubeRepository: YouTubeRepository by lazy {
+        YouTubeRepository()
+    }
+
+    val youTubeAuthRepository: YouTubeAuthRepository by lazy {
+        YouTubeAuthRepository(appContext)
     }
 
     /** The admin function lives next to the catalog function on the same Supabase project. */

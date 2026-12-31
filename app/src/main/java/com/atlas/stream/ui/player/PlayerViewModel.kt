@@ -15,19 +15,24 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.atlas.stream.data.model.Catalog
+import com.atlas.stream.data.model.CatalogItem
 import com.atlas.stream.data.model.Episode
+import com.atlas.stream.data.model.MediaCategory
 import com.atlas.stream.data.model.PlayableMedia
 import com.atlas.stream.data.model.PlaybackRequest
 import com.atlas.stream.data.model.ResolvedStream
 import com.atlas.stream.data.model.StreamFormat
+import com.atlas.stream.data.model.StreamSource
 import com.atlas.stream.data.repository.CatalogRepository
 import com.atlas.stream.data.repository.DownloadRepository
 import com.atlas.stream.data.repository.LibraryRepository
@@ -146,6 +151,8 @@ class PlayerViewModel(
     private var sourceReady: Boolean = false
     /** True while the current source is a finished offline file. */
     private var usingLocalFile: Boolean = false
+    /** True when the player plays external media (device file or YouTube stream). */
+    private val isExternalMedia: Boolean get() = request.externalUrl != null
     private var lastPlayNextAt: Long = 0L
     /** Stream URL -> format that played OK in this session. */
     private val workingFormats = mutableMapOf<String, StreamFormat>()
@@ -198,6 +205,7 @@ class PlayerViewModel(
                 return
             }
             if (error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED &&
+                !isExternalMedia &&
                 stream != null && candidateIndex + 1 < formatCandidates.size
             ) {
                 candidateIndex++
@@ -244,6 +252,10 @@ class PlayerViewModel(
 
     private suspend fun load() {
         _ui.update { it.copy(loading = true, error = null) }
+        if (request.externalUrl != null) {
+            loadExternalMedia(request.externalUrl)
+            return
+        }
         val loadedCatalog = catalogRepository.catalog().getOrElse { throwable ->
             Log.w(TAG, "Catalog load failed", throwable)
             _ui.update { it.copy(loading = false, error = "The catalog could not be loaded. Check your connection and try again.") }
@@ -262,6 +274,37 @@ class PlayerViewModel(
             sourceIndex = request.sourceIndex.coerceIn(0, (playable.streams.size - 1).coerceAtLeast(0)),
             startPositionMs = request.startPositionMs,
         )
+    }
+
+    /** Build a playable target for a device file or a direct URL, without using the catalog. */
+    private fun loadExternalMedia(url: String) {
+        val name = request.externalTitle?.takeIf { it.isNotBlank() }
+            ?: Uri.parse(url).lastPathSegment?.takeIf { it.isNotBlank() }
+            ?: "Video"
+        val isFile = url.startsWith("content://") || url.startsWith("file://")
+        val item = CatalogItem(
+            id = request.itemId.ifBlank { "external:$url" },
+            title = name,
+            category = MediaCategory.VIDEO,
+            sources = listOf(StreamSource(url = url, format = StreamFormat.MP4)),
+        )
+        val playable = PlayableMedia(
+            item = item,
+            episode = null,
+            streams = listOf(
+                ResolvedStream(
+                    url = url,
+                    format = StreamFormat.MP4,
+                    label = if (isFile) "On this device" else "Direct stream",
+                    hostedOnServer = false,
+                ),
+            ),
+            title = name,
+            subtitle = request.externalSubtitle?.takeIf { it.isNotBlank() } ?: if (isFile) "My storage" else null,
+        )
+        media = playable
+        _ui.update { it.copy(title = playable.title, subtitle = playable.subtitle, sources = playable.streams) }
+        startPlayback(playable = playable, sourceIndex = 0, startPositionMs = request.startPositionMs)
     }
 
     private fun startPlayback(
@@ -289,9 +332,13 @@ class PlayerViewModel(
         }
         activeStream = effectiveStream
         val preferredFormat = workingFormats[effectiveStream.url] ?: effectiveStream.format
-        formatCandidates = buildList {
-            add(preferredFormat)
-            listOf(StreamFormat.HLS, StreamFormat.DASH, StreamFormat.MP4).forEach { if (it != preferredFormat) add(it) }
+        formatCandidates = if (isExternalMedia) {
+            listOf(StreamFormat.MP4)
+        } else {
+            buildList {
+                add(preferredFormat)
+                listOf(StreamFormat.HLS, StreamFormat.DASH, StreamFormat.MP4).forEach { if (it != preferredFormat) add(it) }
+            }
         }
         candidateIndex = 0
         attemptStartMs = startPositionMs.coerceAtLeast(0L)
@@ -346,11 +393,31 @@ class PlayerViewModel(
 
     private fun buildMediaSource(context: Context, stream: ResolvedStream, format: StreamFormat): MediaSource {
         val mediaItem = MediaItem.fromUri(Uri.parse(stream.url))
-        val dataSourceFactory = DefaultDataSource.Factory(context)
+        val dataSourceFactory = dataSourceFactory(context)
+        // External streams are always progressive files; an optional second audio stream is merged in.
+        if (isExternalMedia) {
+            val videoSource = ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
+            val audioUrl = request.externalAudioUrl
+            if (!audioUrl.isNullOrBlank()) {
+                val audioSource = ProgressiveMediaSource.Factory(dataSourceFactory)
+                    .createMediaSource(MediaItem.fromUri(Uri.parse(audioUrl)))
+                return MergingMediaSource(videoSource, audioSource)
+            }
+            return videoSource
+        }
         return when (format) {
             StreamFormat.HLS -> HlsMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
             StreamFormat.DASH -> DashMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
             StreamFormat.MP4, StreamFormat.AUTO -> ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
+        }
+    }
+
+    private fun dataSourceFactory(context: Context): DefaultDataSource.Factory {
+        val userAgent = request.externalUserAgent
+        return if (isExternalMedia && !userAgent.isNullOrBlank()) {
+            DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory().setUserAgent(userAgent))
+        } else {
+            DefaultDataSource.Factory(context)
         }
     }
 
@@ -515,6 +582,8 @@ class PlayerViewModel(
     }
 
     private fun persistProgress(finished: Boolean = false) {
+        // External media (device files, YouTube) does not belong to the catalog history.
+        if (isExternalMedia) return
         // Do not save when the player still holds the previous source (for example
         // right after switching episode); that would write a wrong resume point.
         if (!sourceReady && !finished) return
@@ -598,7 +667,7 @@ class PlayerViewModel(
         val playable = media
         val duration = if (sourceReady) player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L else 0L
         val position = player.currentPosition.coerceAtLeast(0L)
-        if (playable != null && duration > 0L && position >= 1500L) {
+        if (!isExternalMedia && playable != null && duration > 0L && position >= 1500L) {
             // viewModelScope is cancelled now, so save the final position synchronously.
             runBlocking(Dispatchers.IO) {
                 libraryRepository.saveProgress(playable, position.coerceAtMost(duration), duration)

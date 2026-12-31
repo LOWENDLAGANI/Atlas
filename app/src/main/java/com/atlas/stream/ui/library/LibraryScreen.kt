@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -86,6 +87,7 @@ fun LibraryScreen(
     onItemClick: (String) -> Unit,
     onPlay: (PlaybackRequest) -> Unit,
     onOpenAbout: () -> Unit,
+    onSwitchSession: () -> Unit,
 ) {
     val container = rememberContainer()
     val viewModel: LibraryViewModel = viewModel(factory = AtlasViewModels.library(container))
@@ -125,6 +127,13 @@ fun LibraryScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     )
                 }
+                Spacer(Modifier.height(10.dp))
+                GlassPillButton(
+                    text = "Switch session",
+                    icon = Icons.Rounded.SwapHoriz,
+                    onClick = onSwitchSession,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                )
                 Spacer(Modifier.height(16.dp))
                 LibraryTabs(
                     selected = state.tab,

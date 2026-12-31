@@ -20,12 +20,16 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.atlas.stream.data.update.AvailableUpdate
 import com.atlas.stream.ui.auth.AuthScreen
+import com.atlas.stream.ui.mode.AppMode
+import com.atlas.stream.ui.mode.ModeChoiceScreen
 import com.atlas.stream.ui.navigation.AtlasNavHost
 import com.atlas.stream.ui.profile.ProfilePickerScreen
 import com.atlas.stream.ui.rememberContainer
 import com.atlas.stream.ui.splash.SplashScreen
+import com.atlas.stream.ui.storage.LocalStorageScreen
 import com.atlas.stream.ui.theme.AtlasTheme
 import com.atlas.stream.ui.update.UpdateDialog
+import com.atlas.stream.ui.youtube.YouTubeScreen
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
@@ -44,6 +48,12 @@ class MainActivity : ComponentActivity() {
                 var update by remember { mutableStateOf<AvailableUpdate?>(null) }
                 var dismissed by remember { mutableStateOf(false) }
                 var splashVisible by remember { mutableStateOf(true) }
+                var mode by remember { mutableStateOf<AppMode?>(null) }
+
+                // Pick the session again after a sign-in change or a profile switch.
+                LaunchedEffect(session, showPicker) {
+                    if (session == null || showPicker) mode = null
+                }
 
                 LaunchedEffect(Unit) {
                     update = container.updateRepository.check(BuildConfig.VERSION_CODE)
@@ -57,7 +67,10 @@ class MainActivity : ComponentActivity() {
                     when {
                         session == null -> AuthScreen()
                         showPicker -> ProfilePickerScreen()
-                        else -> AtlasNavHost()
+                        mode == null -> ModeChoiceScreen(onSelect = { mode = it })
+                        mode == AppMode.STORAGE -> LocalStorageScreen(onSwitchMode = { mode = null })
+                        mode == AppMode.YOUTUBE -> YouTubeScreen(onSwitchMode = { mode = null })
+                        else -> AtlasNavHost(onSwitchSession = { mode = null })
                     }
 
                     AnimatedVisibility(

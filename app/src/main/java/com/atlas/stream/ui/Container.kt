@@ -16,6 +16,8 @@ import com.atlas.stream.ui.home.HomeViewModel
 import com.atlas.stream.ui.library.LibraryViewModel
 import com.atlas.stream.ui.player.PlayerViewModel
 import com.atlas.stream.ui.search.SearchViewModel
+import com.atlas.stream.ui.storage.LocalStorageViewModel
+import com.atlas.stream.ui.youtube.YouTubeViewModel
 
 @Composable
 fun rememberContainer(): AppContainer {
@@ -56,6 +58,14 @@ object AtlasViewModels {
 
     fun admin(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
         initializer { AdminViewModel(container.adminClient, AdminSession.password.orEmpty()) }
+    }
+
+    fun localStorage(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
+        initializer { LocalStorageViewModel(container.localMediaRepository) }
+    }
+
+    fun youtube(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
+        initializer { YouTubeViewModel(container.youTubeRepository, container.youTubeAuthRepository) }
     }
 
     fun player(container: AppContainer, request: PlaybackRequest): ViewModelProvider.Factory = viewModelFactory {

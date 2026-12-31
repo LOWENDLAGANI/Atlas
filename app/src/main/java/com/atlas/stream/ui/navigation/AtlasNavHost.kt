@@ -60,7 +60,7 @@ object Routes {
 }
 
 @Composable
-fun AtlasNavHost() {
+fun AtlasNavHost(onSwitchSession: () -> Unit) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -107,6 +107,7 @@ fun AtlasNavHost() {
                     onItemClick = { itemId -> navController.navigate(Routes.details(itemId)) },
                     onPlay = { request -> navController.navigate(Routes.player(request)) },
                     onOpenAbout = { navController.navigate(Routes.ABOUT) },
+                    onSwitchSession = onSwitchSession,
                 )
             }
 

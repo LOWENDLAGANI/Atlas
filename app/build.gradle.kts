@@ -9,6 +9,15 @@ plugins {
 
 val catalogEndpoint: String = (project.findProperty("atlas.catalogEndpoint") as String?).orEmpty()
 val supabaseAnonKey: String = (project.findProperty("atlas.supabaseAnonKey") as String?).orEmpty()
+// YouTube sign-in keys: -P flags, gradle.properties, or the gitignored youtube.properties file.
+val youtubeProps = Properties().apply {
+    val file = rootProject.file("youtube.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val googleClientId: String = ((project.findProperty("atlas.googleClientId") as String?)?.takeIf { it.isNotBlank() }
+    ?: youtubeProps.getProperty("atlas.googleClientId")).orEmpty()
+val googleClientSecret: String = ((project.findProperty("atlas.googleClientSecret") as String?)?.takeIf { it.isNotBlank() }
+    ?: youtubeProps.getProperty("atlas.googleClientSecret")).orEmpty()
 
 // App version. CI sets these from the git tag (for example v1.2.3 -> name 1.2.3, code 10203).
 val appVersionName: String = (project.findProperty("atlas.versionName") as String?)
@@ -54,6 +63,8 @@ android {
 
         buildConfigField("String", "CATALOG_ENDPOINT", "\"$catalogEndpoint\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
+        buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$googleClientId\"")
+        buildConfigField("String", "GOOGLE_CLIENT_SECRET", "\"$googleClientSecret\"")
     }
 
     signingConfigs {
