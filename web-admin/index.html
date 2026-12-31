@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas Admin</title>
+<link rel="stylesheet" href="styles.css">
+<script src="config.js"></script>
+</head>
+<body>
+<div id="toast" class="toast" hidden></div>
+
+<!-- Login -->
+<section id="loginView" class="login-wrap">
+  <div class="card login-card">
+    <div class="brand-mark">ATLAS</div>
+    <h1>Admin panel</h1>
+    <p class="hint">Enter the admin password to manage the catalog.</p>
+    <label>Admin password
+      <input id="pw" type="password" placeholder="Admin password" autocomplete="current-password">
+    </label>
+    <details class="advanced">
+      <summary>Server</summary>
+      <label>Supabase URL
+        <input id="supabaseUrlInput" placeholder="https://<project-ref>.supabase.co" autocomplete="off">
+      </label>
+    </details>
+    <div class="row"><button id="loginBtn" class="btn">Unlock</button></div>
+    <p id="loginMsg" class="msg"></p>
+  </div>
+</section>
+
+<!-- App -->
+<div id="appView" hidden>
+  <header class="topbar">
+    <div class="brand">Atlas <span>Admin</span></div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="titles">Titles</button>
+      <button class="tab" data-tab="url">Add video</button>
+      <button class="tab" data-tab="bulk">Bulk upload</button>
+      <button class="tab" data-tab="update">App update</button>
+      <button class="tab" data-tab="r2">R2 storage</button>
+      <button class="tab" data-tab="password">Password</button>
+    </nav>
+    <button id="lockBtn" class="btn ghost small">Lock</button>
+  </header>
+
+  <main>
+    <!-- Titles -->
+    <section id="tab-titles" class="tabpane">
+      <div class="titles-layout">
+        <aside class="list-pane">
+          <div class="row space">
+            <button id="addTitleBtn" class="btn small">+ Add title</button>
+            <button id="reloadBtn" class="btn ghost small">Reload</button>
+          </div>
+          <input id="searchTitles" placeholder="Search titles" autocomplete="off">
+          <div id="titleList" class="title-list"></div>
+        </aside>
+        <section id="itemDetail" class="detail-pane">
+          <div class="empty">Select a title to view its details, episodes and sources.</div>
+        </section>
+      </div>
+    </section>
+
+    <!-- Load from URL -->
+    <section id="tab-url" class="tabpane" hidden>
+      <div class="card">
+        <h2>Videos in your Cloudflare bucket</h2>
+        <p class="hint">Upload videos to your Cloudflare R2 bucket (for example in the Cloudflare dashboard). They show in this list. Pick one to load it, then complete all the details below.</p>
+        <div class="row wrap">
+          <button id="r2ListBtn" class="btn ghost small">Refresh list</button>
+          <span id="r2ListMsg" class="msg"></span>
+        </div>
+        <div id="r2ObjectList" class="r2-list"><p class="muted">Press Refresh list to load the bucket files.</p></div>
+      </div>
+      <div class="url-layout">
+        <div class="card">
+          <h2>1. Load video from URL</h2>
+          <p class="hint">Paste a direct video link from any website (.mp4, .m3u8 or .mpd). The video loads from that website. All player controls are Atlas UI.</p>
+          <div class="row wrap">
+            <input id="urlVideoInput" class="grow" placeholder="https://example.com/video.mp4" autocomplete="off">
+            <select id="urlFormat" title="Video format">
+              <option value="AUTO">Auto format</option>
+              <option value="MP4">MP4</option>
+              <option value="HLS">HLS (.m3u8)</option>
+              <option value="DASH">DASH (.mpd)</option>
+            </select>
+            <button id="loadUrlBtn" class="btn">Load video</button>
+          </div>
+          <p id="urlLoadMsg" class="msg"></p>
+
+          <div id="playerWrap" class="player-wrap" hidden>
+            <div id="atlasPlayer" class="atlas-player">
+              <video id="atlasVideo" playsinline preload="metadata"></video>
+              <div id="playerError" class="ap-error" hidden></div>
+              <button id="playerBigPlay" class="ap-bigplay" title="Play">▶</button>
+              <div class="ap-top">
+                <span id="playerTitle" class="ap-title"></span>
+                <span class="ap-badge">ATLAS PLAYER</span>
+              </div>
+              <div class="ap-controls">
+                <input id="playerSeek" class="ap-seek" type="range" min="0" max="1000" step="1" value="0">
+                <div class="ap-row">
+                  <button id="playerPlay" class="ap-btn" title="Play / Pause">▶</button>
+                  <button id="playerBack" class="ap-btn" title="Back 10 seconds">−10s</button>
+                  <button id="playerFwd" class="ap-btn" title="Forward 10 seconds">+10s</button>
+                  <span id="playerTime" class="ap-time">0:00 / 0:00</span>
+                  <span class="ap-spacer"></span>
+                  <button id="playerMute" class="ap-btn" title="Mute">🔊</button>
+                  <input id="playerVol" class="ap-vol" type="range" min="0" max="1" step="0.05" value="1" title="Volume">
+                  <select id="playerSpeed" class="ap-select" title="Playback speed">
+                    <option value="0.5">0.5x</option>
+                    <option value="0.75">0.75x</option>
+                    <option value="1" selected>1x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="2">2x</option>
+                  </select>
+                  <button id="playerFull" class="ap-btn" title="Fullscreen">⛶</button>
+                </div>
+              </div>
+            </div>
+            <p id="playerSource" class="hint small"></p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>2. Complete all video details</h2>
+          <p class="hint">All fields marked * are required. The Create button stays off until every detail is complete.</p>
+          <div class="grid2">
+            <label>Title *<input id="dTitle" placeholder="My Movie"></label>
+            <label>Id * <span class="sub">lowercase, dashes</span><input id="dId" placeholder="my-movie"></label>
+            <label>Category *
+              <select id="dCategory">
+                <option value="MOVIE">Movie</option>
+                <option value="VIDEO">Video</option>
+                <option value="SERIES">Series</option>
+                <option value="ANIME">Anime</option>
+              </select>
+            </label>
+            <label>Genres * <span class="sub">comma separated</span><input id="dGenres" placeholder="Drama, Action"></label>
+            <label>Year *<input id="dYear" inputmode="numeric" placeholder="2026"></label>
+            <label>Rating * <span class="sub">0 to 10</span><input id="dRating" inputmode="decimal" placeholder="8.4"></label>
+            <label>Duration * <span class="sub" id="dDurationHint">minutes</span><input id="dDuration" inputmode="numeric" placeholder="98"></label>
+            <label>Source label <span class="sub">optional</span><input id="dSourceLabel" placeholder="1080p"></label>
+          </div>
+          <label>Synopsis *<textarea id="dSynopsis" rows="3" placeholder="Short description"></textarea></label>
+          <label>Tagline <span class="sub">optional</span><input id="dTagline"></label>
+          <div class="grid2">
+            <label>Poster URL *<input id="dPoster" placeholder="https://media.example.com/posters/my-movie.jpg"></label>
+            <label>Backdrop URL *<input id="dBackdrop" placeholder="https://media.example.com/backdrops/my-movie.jpg"></label>
+          </div>
+          <div class="previews">
+            <img id="dPosterPrev" alt="Poster preview">
+            <img id="dBackdropPrev" alt="Backdrop preview">
+          </div>
+          <label class="check"><input type="checkbox" id="dFeatured"> Featured on home</label>
+          <div id="urlChecklist" class="checklist"></div>
+          <div class="row">
+            <button id="createFromUrlBtn" class="btn" disabled>Create title</button>
+          </div>
+          <p id="urlSaveMsg" class="msg"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bulk upload -->
+    <section id="tab-bulk" class="tabpane" hidden>
+      <div class="card">
+        <h2>Bulk upload to Cloudflare R2</h2>
+        <p class="hint">Set the R2 settings first (R2 storage tab). Pick a folder with one subfolder per title (videos, poster.jpg, backdrop.jpg, optional info.json). Video names like S01E02.mp4 become episodes. Or pick loose video files.</p>
+        <div class="row wrap">
+          <label class="btn ghost filebtn">Choose folder<input id="bulkFolderInput" type="file" webkitdirectory multiple hidden></label>
+          <label class="btn ghost filebtn">Choose files<input id="bulkFilesInput" type="file" multiple accept="video/*,image/*,.mp4,.m3u8,.ts,.mpd,.jpg,.jpeg,.png,.webp" hidden></label>
+        </div>
+        <p id="bulkScanMsg" class="msg"></p>
+        <div id="bulkGroups"></div>
+        <div class="row" id="bulkUploadRow" hidden>
+          <button id="bulkUploadBtn" class="btn">Upload and create titles</button>
+        </div>
+        <p id="bulkMsg" class="msg"></p>
+        <div id="bulkLog" class="log"></div>
+      </div>
+    </section>
+
+    <!-- App update -->
+    <section id="tab-update" class="tabpane" hidden>
+      <div class="card narrow">
+        <h2>App update settings</h2>
+        <p class="hint">The Android app checks these values at start.</p>
+        <div class="grid2">
+          <label>Latest version code *<input id="uCode" inputmode="numeric" placeholder="2"></label>
+          <label>Latest version name *<input id="uName" placeholder="1.0.1"></label>
+        </div>
+        <label>Update URL *<input id="uUrl" placeholder="https://example.com/atlas.apk"></label>
+        <label>Notes<textarea id="uNotes" rows="3"></textarea></label>
+        <label class="check"><input type="checkbox" id="uRequired"> Required update (block the app until installed)</label>
+        <div class="row"><button id="saveUpdateBtn" class="btn">Save update settings</button></div>
+        <p id="updateMsg" class="msg"></p>
+      </div>
+    </section>
+
+    <!-- R2 storage -->
+    <section id="tab-r2" class="tabpane" hidden>
+      <div class="card narrow">
+        <h2>Cloudflare R2 settings</h2>
+        <p class="hint">Create a bucket in Cloudflare R2 with public access, then create an R2 API token with Object Read and Write access.</p>
+        <div class="grid2">
+          <label>Account ID *<input id="rAccount" placeholder="Cloudflare account ID"></label>
+          <label>Bucket name *<input id="rBucket" placeholder="atlas-media"></label>
+          <label>Public base URL *<input id="rBase" placeholder="https://pub-xxxx.r2.dev"></label>
+          <label>Access key ID *<input id="rKey"></label>
+          <label>Secret access key<input id="rSecret" type="password" placeholder="R2 API token secret"></label>
+        </div>
+        <div class="row wrap">
+          <button id="saveR2Btn" class="btn">Save R2 settings</button>
+          <button id="corsBtn" class="btn ghost" hidden>Allow browser uploads</button>
+        </div>
+        <p id="corsStatus" class="hint small"></p>
+        <p id="corsHelp" class="hint small" hidden>Changing bucket settings needs an R2 token with <strong>Admin Read &amp; Write</strong>. The saved token only needs <strong>Object Read &amp; Write</strong> to upload files. If you do not want to swap tokens, set the rule in Cloudflare: R2 &gt; atlas &gt; Settings &gt; CORS policy, allow GET, HEAD and PUT for all origins.</p>
+        <p class="hint small">The secret is stored in Supabase and is never shown again.</p>
+        <p id="r2Msg" class="msg"></p>
+      </div>
+    </section>
+
+    <!-- Password -->
+    <section id="tab-password" class="tabpane" hidden>
+      <div class="card narrow">
+        <h2>Change admin password</h2>
+        <label>New password * <span class="sub">at least 8 characters</span><input id="newPw" type="password" autocomplete="new-password"></label>
+        <label>Repeat new password *<input id="newPw2" type="password" autocomplete="new-password"></label>
+        <div class="row"><button id="changePwBtn" class="btn">Change password</button></div>
+        <p id="pwMsg" class="msg"></p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Modal -->
+<div id="modalRoot" class="modal-root" hidden>
+  <div id="modalCard" class="modal-card"></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

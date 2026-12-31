@@ -9,8 +9,9 @@
 //   body:    { "action": "...", "payload": { ... } }
 //
 // Actions:
-//   presign    -> { key, contentType }      returns { uploadUrl, publicUrl, key }
-//   setup_cors -> none                      sets bucket CORS for browser uploads
+//   presign      -> { key, contentType }    returns { uploadUrl, publicUrl, key }
+//   setup_cors   -> none                    sets bucket CORS for browser uploads
+//   list_objects -> { prefix? }             returns { objects: [{ key, publicUrl, size, lastModified }] }
 //
 // Deploy: supabase functions deploy upload --no-verify-jwt
 
@@ -43,6 +44,17 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+function xmlTag(block: string, name: string): string {
+  const match = block.match(new RegExp(`<${name}>([\\s\\S]*?)<\\/${name}>`));
+  if (!match) return '';
+  return match[1]
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
 }
 
 function safeKey(raw: string): string {
@@ -142,6 +154,43 @@ Deno.serve(async (req: Request): Promise<Response> => {
         uploadUrl: signed.url,
         publicUrl: `${publicBase}/${encoded}`,
       });
+    }
+
+    if (action === 'list_objects') {
+      const prefix = text(payload.prefix);
+      const objects: Array<{ key: string; publicUrl: string; size: number; lastModified: string }> = [];
+      let continuationToken = '';
+      let pages = 0;
+      while (pages < 10) {
+        pages++;
+        const listUrl = new URL(`https://${accountId}.r2.cloudflarestorage.com/${encodeURIComponent(bucket)}`);
+        listUrl.searchParams.set('list-type', '2');
+        listUrl.searchParams.set('max-keys', '1000');
+        if (prefix) listUrl.searchParams.set('prefix', prefix);
+        if (continuationToken) listUrl.searchParams.set('continuation-token', continuationToken);
+        const res = await client.fetch(listUrl.toString(), { method: 'GET' });
+        if (!res.ok) {
+          const message = await res.text().catch(() => '');
+          console.error('upload: list_objects failed', res.status, message.slice(0, 400));
+          return fail(`Could not list the R2 bucket (HTTP ${res.status}). Check the R2 API token permissions.`, 400);
+        }
+        const xml = await res.text();
+        const blocks = xml.match(/<Contents>[\s\S]*?<\/Contents>/g) ?? [];
+        for (const block of blocks) {
+          const key = xmlTag(block, 'Key');
+          if (!key || key.endsWith('/')) continue;
+          objects.push({
+            key,
+            publicUrl: `${publicBase}/${key.split('/').map(encodeURIComponent).join('/')}`,
+            size: Number(xmlTag(block, 'Size') || 0),
+            lastModified: xmlTag(block, 'LastModified'),
+          });
+        }
+        if (!/<IsTruncated>true<\/IsTruncated>/i.test(xml)) break;
+        continuationToken = xmlTag(xml, 'NextContinuationToken');
+        if (!continuationToken) break;
+      }
+      return ok({ objects, prefix });
     }
 
     if (action === 'setup_cors') {
